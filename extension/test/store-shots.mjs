@@ -6,7 +6,7 @@
 // The profile folder keeps the 650 MB speech model between runs. Then: node test/store-frames.mjs <folder>
 import { chromium } from 'playwright-core';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -15,6 +15,9 @@ const work = mkdtempSync(join(tmpdir(), 'lens-store-shots-'));
 const profile = resolve(process.argv[3] ?? join(work, 'profile'));
 mkdirSync(out, { recursive: true });
 mkdirSync(profile, { recursive: true });
+// A kept profile also keeps the background script of the build before: Chrome reads an unpacked
+// extension's service worker from the profile while the version number stays the same.
+rmSync(join(profile, 'Default/Service Worker'), { recursive: true, force: true });
 const id = 'cggibhoaigdeemmdlfcncfkmoknndbfd';
 const site = 'https://hydrogen.shop';
 const proxyPort = 4000;
