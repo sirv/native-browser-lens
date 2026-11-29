@@ -50,9 +50,9 @@ export function Filmstrip({
     };
   }, [client, shots]);
   return (
-    <section className="filmstrip" aria-label="Shots">
+    <section className="filmstrip" aria-label="Screenshots">
       <h3 className="label">
-        Shots after your steps · {shots.length - hidden.filter((h) => shots.some((s) => Number(s.at) === h)).length} leave
+        Screenshots · {shots.length - hidden.filter((h) => shots.some((s) => Number(s.at) === h)).length} go into the report
       </h3>
       <ol>
         {shots.map((s) => {
@@ -61,7 +61,7 @@ export function Filmstrip({
             <li key={s.image.sha256 + s.at} data-removed={removed || undefined}>
               <button type="button" className="shot-thumb" onClick={() => onSeek(Number(s.at))} title="Show this moment">
                 <span className="shot-frame">
-                  {urls[s.image.sha256] && <img src={urls[s.image.sha256]} alt={`Shot at ${clock(Number(s.at) - start)}`} />}
+                  {urls[s.image.sha256] && <img src={urls[s.image.sha256]} alt={`Screenshot at ${clock(Number(s.at) - start)}`} />}
                   <MaskBoxes areas={areasOf(Number(s.at))} />
                 </span>
                 <span className="num">{clock(Number(s.at) - start)}</span>
@@ -70,8 +70,8 @@ export function Filmstrip({
                 <button
                   type="button"
                   className="shot-mask"
-                  aria-label={`Mask parts of the shot at ${clock(Number(s.at) - start)}`}
-                  title="Black out parts of this shot"
+                  aria-label={`Mask parts of the screenshot at ${clock(Number(s.at) - start)}`}
+                  title="Black out parts of this screenshot"
                   onClick={() => setMasking(s)}
                 >
                   <MaskIcon />
@@ -80,8 +80,8 @@ export function Filmstrip({
               <button
                 type="button"
                 className="shot-toggle"
-                aria-label={removed ? `Keep the shot at ${clock(Number(s.at) - start)}` : `Remove the shot at ${clock(Number(s.at) - start)}`}
-                title={removed ? 'Keep it' : 'Do not share this shot'}
+                aria-label={removed ? `Keep the screenshot at ${clock(Number(s.at) - start)}` : `Remove the screenshot at ${clock(Number(s.at) - start)}`}
+                title={removed ? 'Keep it' : 'Do not share this screenshot'}
                 onClick={() => onToggle(Number(s.at))}
               >
                 {removed ? '↺' : '×'}
@@ -93,7 +93,7 @@ export function Filmstrip({
       {masking && urls[masking.image.sha256] && (
         <ShotMasker
           url={urls[masking.image.sha256]!}
-          label={`Mask the shot at ${clock(Number(masking.at) - start)}`}
+          label={`Mask the screenshot at ${clock(Number(masking.at) - start)}`}
           areas={areasOf(Number(masking.at))}
           onClose={() => setMasking(null)}
           onSave={(areas) => {

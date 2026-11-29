@@ -62,6 +62,37 @@ export function siteOf(url: string | undefined): string {
   }
 }
 
+/**
+ * The report's title, or '' while it has none. An observation starts with the page's title or
+ * address as its title: that is the page, not a title that a person or the model wrote.
+ */
+export function reportTitle(title: string | undefined, capture: { pageTitle: string; pageUrl: string }): string {
+  const text = (title ?? '').trim();
+  return [capture.pageTitle.trim(), capture.pageUrl, 'Untitled observation', ''].includes(text) ? '' : text;
+}
+
+/**
+ * What a recording's row says: its steps, its failed requests and other errors, and the picture
+ * that shows it: the first screenshot from the first failure on, else the first screenshot. A
+ * screenshot the person removed stays out.
+ */
+export function recordingFacts(
+  steps: { at: number; text: string; error: boolean }[],
+  capture: { shots: { at: number; image: BlobRef }[]; screenshot: BlobRef; edits: { hiddenShots: number[] } },
+) {
+  const errors = steps.filter((s) => s.error);
+  const failed = errors.filter((s) => /^(HTTP \d|Request failed)/.test(s.text)).length;
+  const shots = capture.shots.filter((s) => !capture.edits.hiddenShots.includes(Number(s.at)));
+  const atFailure = errors.length ? shots.find((s) => Number(s.at) >= errors[0]!.at) : undefined;
+  return {
+    steps: steps.length - errors.length,
+    failed,
+    errors: errors.length - failed,
+    thumb: (atFailure ?? shots[0])?.image ?? capture.screenshot,
+    atFailure: Boolean(atFailure),
+  };
+}
+
 /** Remembered hand-off folder: the site's own first, then the last used folder on any site. */
 export function rememberedFolder(site: string, folders: Record<string, string>, lastFolder: string): string {
   if (site && folders[site]?.trim()) return folders[site].trim();

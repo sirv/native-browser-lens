@@ -2,11 +2,11 @@
 .editor {
   display: grid;
   /* Two thirds for the replay, one for what happened. */
-  grid-template-columns: minmax(0, 2fr) minmax(380px, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
   gap: 16px;
 }
-/* By the width of the editor's own column: the review page puts the task beside it. */
-@container (max-width: 1000px) {
+/* By the width of the editor's own column. What happened stays beside the replay down to a window of about 900px. */
+@container (max-width: 850px) {
   .editor {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -27,13 +27,51 @@
   max-width: 100%;
   margin-inline: auto;
   border-radius: var(--radius-card);
-  overflow: hidden;
-  background: var(--muted);
+  /* The replay keeps the colours of the recorded page in both themes: a white ground, light scheme. */
+  background: #fff;
   box-shadow: var(--app-shadow-hairline);
 }
-/* rrweb-player floats its box; flow-root keeps the stage as tall as the replay. */
+/* rrweb-player floats its box; flow-root keeps the stage as tall as the replay. The stage clips the
+   replay to the card's corners; the View menu may open past them. */
 .stage {
   display: flow-root;
+  overflow: hidden;
+  border-radius: inherit;
+  color-scheme: light;
+}
+.stage iframe {
+  color-scheme: light;
+}
+/* View: how the replay shows, at its corner. */
+.view-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+}
+.view-menu summary {
+  list-style: none;
+  cursor: pointer;
+}
+.view-menu summary::-webkit-details-marker {
+  display: none;
+}
+.view-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  gap: 10px;
+  width: min(300px, 80vw);
+  padding: 12px;
+  background: var(--popover);
+  box-shadow: var(--app-shadow-lg);
+}
+.view-pop .small {
+  display: block;
+}
+.view-pop:focus {
+  outline: none;
 }
 .stage .rr-player {
   box-shadow: none !important;
@@ -236,13 +274,89 @@
   background: var(--primary);
   z-index: 1;
 }
-.timeline-nav .speed {
+/* One row: play, time and speed, the jump group, then the tools. */
+.controls .select {
+  width: auto;
+  height: 28px;
+  padding-block: 0;
+  font-size: 12px;
+}
+.jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+/* Under the timeline: its legend, what stays, and the trim commands. */
+.timeline-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-right: auto;
+}
+.legend span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.timeline-nav .select {
-  width: auto;
+.legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+.legend i[data-kind='error'] {
+  background: var(--danger);
+}
+.legend i[data-kind='note'] {
+  border-radius: 2px;
+  background: var(--warning, #f5a524);
+  transform: rotate(45deg);
+}
+.legend i[data-kind='speech'] {
+  width: 16px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--primary);
+  opacity: 0.75;
+}
+.legend i[data-kind='marker'] {
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: oklch(from var(--primary) l c h / 35%);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.link-button:hover:not(:disabled) {
+  text-decoration-color: currentColor;
+}
+.link-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.link-button:disabled {
+  color: var(--muted-foreground);
+  text-decoration: none;
+  cursor: not-allowed;
 }
 .video-preview {
   display: grid;

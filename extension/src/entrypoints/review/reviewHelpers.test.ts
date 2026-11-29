@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Capture } from '@/protocol/Capture';
-import { autoTrimBounds, correctSegment, jumpTarget, markersOf, privacyCounts, rememberedFolder, videoOf } from './reviewHelpers';
+import { autoTrimBounds, correctSegment, jumpTarget, markersOf, privacyCounts, recordingFacts, rememberedFolder, reportTitle, videoOf } from './reviewHelpers';
 
 const blob = (sha256: string) => ({ sha256, size: 1, mediaType: 'application/octet-stream' });
 
@@ -25,6 +25,40 @@ function capture(extra: Partial<Capture>): Capture {
     ...extra,
   } as Capture;
 }
+
+describe('reportTitle', () => {
+  const page = { pageTitle: 'Shop', pageUrl: 'https://shop.test/' };
+  it('is the title that a person or the model wrote', () => {
+    expect(reportTitle(' The cart breaks ', page)).toBe('The cart breaks');
+  });
+  it('is empty while the observation still has the name it started with', () => {
+    for (const title of ['Shop', 'https://shop.test/', 'Untitled observation', '', undefined]) expect(reportTitle(title, page)).toBe('');
+  });
+});
+
+describe('recordingFacts', () => {
+  const steps = [
+    { at: 100, text: 'Click button “Add”', error: false },
+    { at: 300, text: 'HTTP 500 · POST /cart', error: true },
+    { at: 310, text: 'Request failed · GET /x', error: true },
+    { at: 320, text: 'Console: boom', error: true },
+  ];
+  const recording = (hiddenShots: number[] = [], ats = [100, 350, 900]) => ({
+    shots: ats.map((at) => ({ at, image: blob(`shot-${at}`) })),
+    screenshot: blob('s'),
+    edits: { hiddenShots },
+  });
+  it('counts steps, failed requests and other errors, and shows the first screenshot from the failure on', () => {
+    expect(recordingFacts(steps, recording())).toEqual({ steps: 1, failed: 2, errors: 1, thumb: blob('shot-350'), atFailure: true });
+  });
+  it('skips a screenshot that the person removed', () => {
+    expect(recordingFacts(steps, recording([350])).thumb).toEqual(blob('shot-900'));
+  });
+  it('shows the first screenshot when nothing failed, and the capture screenshot when there are none', () => {
+    expect(recordingFacts(steps.slice(0, 1), recording())).toMatchObject({ thumb: blob('shot-100'), atFailure: false, failed: 0 });
+    expect(recordingFacts([], recording([], [])).thumb).toEqual(blob('s'));
+  });
+});
 
 describe('autoTrimBounds', () => {
   const range = { start: 0, end: 60_000 };
