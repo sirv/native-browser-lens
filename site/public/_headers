@@ -12,7 +12,3 @@
 /assets/site.*
   ! Cache-Control
   Cache-Control: public, max-age=300
-
-/download/*
-  Content-Disposition: attachment
-  Cache-Control: public, max-age=300

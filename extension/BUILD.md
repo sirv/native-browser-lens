@@ -9,8 +9,7 @@ pnpm build           # Chrome:  .output/chrome-mv3
 ```
 
 `pnpm zip:firefox` makes the same package as the one submitted. The code is TypeScript and React,
-bundled by WXT (Vite); nothing is fetched or generated at run time. `src/protocol` holds TypeScript
-types generated from the Lens app (Rust, ts-rs) and committed as source.
+bundled by WXT (Vite); nothing is fetched or generated at run time. `src/protocol` holds the
+TypeScript types of the extension's own requests and records, committed as source.
 
-The extension reads the local review from the Sirv Lens app through native messaging
-(host `studio.sirv.lens`). The app is free: https://lens.sirv.studio
+The extension needs no other program: it keeps recordings in the browser's own storage.
