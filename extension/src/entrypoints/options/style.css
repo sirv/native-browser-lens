@@ -5,9 +5,82 @@
   gap: 18px;
   padding-bottom: 48px;
 }
+/* The setup is a column: its content starts at the top and the footer stays at the bottom. */
 .settings-wizard {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
-  grid-template-rows: auto auto auto 1fr auto;
+  padding-bottom: 0;
+}
+/* All settings: a list of sections at the left, one section in a centred column. */
+.settings-all {
+  grid-template-columns: 212px minmax(0, 1fr);
+  align-items: start;
+  align-content: start;
+  column-gap: 32px;
+  max-width: 960px;
+}
+.settings-all > .settings-head {
+  grid-column: 1 / -1;
+}
+.settings-body {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+}
+.settings-all > .settings-body {
+  max-width: 640px;
+  margin-inline: auto;
+}
+.settings-nav {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 2px;
+}
+.settings-nav button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease);
+}
+.settings-nav button > svg {
+  margin-top: 1px;
+  color: var(--muted-foreground);
+}
+.settings-nav button > span {
+  display: grid;
+  min-width: 0;
+}
+.settings-nav strong {
+  font-weight: 500;
+}
+.settings-nav .small {
+  min-height: 1lh;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.settings-nav button:hover {
+  background: color-mix(in oklch, var(--muted) 60%, transparent);
+}
+.settings-nav button[aria-current] {
+  background: var(--muted);
+}
+.settings-nav button[aria-current] > svg {
+  color: var(--primary);
+}
+.settings-nav button[aria-current] strong {
+  font-weight: 600;
 }
 
 .settings-head {
@@ -29,35 +102,11 @@
 .settings-head h1 {
   font-size: 22px;
 }
-.version-badge {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--muted);
-}
-
 /* ---------- Wizard stepper ---------- */
 .wizard-stepper {
   display: grid;
   gap: 12px;
   padding: 14px 16px;
-}
-.wizard-stepper-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.wizard-progress-track {
-  height: 4px;
-  border-radius: 999px;
-  background: var(--muted);
-  overflow: hidden;
-}
-.wizard-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--primary);
-  transition: width 240ms var(--ease);
 }
 .wizard-step-list {
   display: grid;
@@ -144,21 +193,11 @@
   gap: 5px;
   padding: 2px 2px 0;
 }
-.wizard-stage-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .wizard-stage-title {
   font-size: 19px;
 }
 
 /* ---------- Step panels & footer ---------- */
-.wizard-panels {
-  display: grid;
-  gap: 16px;
-  align-content: start;
-}
 .wizard-panel {
   display: grid;
   gap: 16px;
@@ -176,7 +215,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 4px -24px -48px;
+  margin: auto -24px 0;
   padding: 12px 24px;
   background: oklch(from var(--background) l c h / 92%);
   backdrop-filter: blur(8px);
@@ -189,7 +228,7 @@
   gap: 8px;
 }
 
-/* ---------- Step 5 setup summary ---------- */
+/* ---------- The last step: the checklist ---------- */
 .notice.setup-complete-banner {
   align-items: center;
   background: var(--card-success);
@@ -247,6 +286,9 @@
   font-weight: 600;
   font-size: 13px;
 }
+.setup-summary > p svg {
+  vertical-align: -3px;
+}
 .summary-action {
   color: var(--primary);
   font-weight: 500;
@@ -278,12 +320,6 @@
   align-items: start;
   gap: 12px;
 }
-.provider-key-field[data-active='true'] .label {
-  color: var(--primary);
-}
-.provider-key-field[data-active='true'] .input {
-  border-color: var(--border-primary);
-}
 .key-input-row {
   display: flex;
   align-items: center;
@@ -301,27 +337,6 @@
 }
 .success-text {
   color: var(--success-foreground);
-}
-.custom-endpoint-box {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius);
-  background: var(--background);
-}
-.custom-endpoint-box[data-active='true'] {
-  border-color: var(--border-primary);
-}
-.custom-endpoint-box[data-active='true'] .custom-endpoint-head .label {
-  color: var(--primary);
-}
-.custom-endpoint-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
 }
 .preset-chips {
   display: flex;
@@ -396,38 +411,67 @@
   display: grid;
   gap: 10px;
 }
-
-.agent-setup {
+.choice-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* The fields that follow a choice. */
+.reveal {
   display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--background);
+  box-shadow: var(--app-shadow-hairline);
+}
+.vibeq {
+  display: grid;
+  gap: 12px;
+}
+.saved-note,
+.ok-line {
+  color: var(--success-foreground);
+}
+.saved-note {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
-
-/* What is ready and what is missing, above the sections (All settings view). */
-.status-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.ok-line svg {
+  vertical-align: -2px;
 }
-.status-line .pill {
-  border: 0;
-  font-family: inherit;
+.advanced summary {
+  width: fit-content;
   cursor: pointer;
 }
-.status-line .pill:disabled {
-  cursor: default;
+.advanced > * + * {
+  margin-top: 10px;
+}
+/* The download of the speech model (ModelNotice). */
+.model-progress {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+.model-progress .btn {
+  justify-self: start;
+}
+.meter {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 300ms var(--ease);
 }
 
 .danger-text {
   color: var(--danger-foreground);
-}
-
-.status-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 /* Storage: one bar of the parts, then the parts with their sizes. */
@@ -484,12 +528,40 @@
   flex: 1;
   min-width: 12em;
 }
+/* One line, as high as the select beside it; it grows when the person drags it. */
+.textarea.words {
+  min-height: 32px;
+  padding-block: 5px;
+}
 .language-code {
   flex: 0 0 auto !important;
   width: 7em;
   min-width: 0 !important;
 }
 
+/* A narrow window: the list of sections becomes a row above the section. */
+@media (max-width: 760px) {
+  .settings-all {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-nav {
+    position: static;
+    display: flex;
+    gap: 4px;
+    margin-inline: -24px;
+    padding: 0 24px 4px;
+    overflow-x: auto;
+  }
+  .settings-nav button {
+    flex: none;
+  }
+  .settings-nav .small {
+    display: none;
+  }
+  .choice-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 680px) {
   .wizard-step-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -501,9 +573,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wizard-progress-fill,
   .wizard-step-btn,
-  .summary-item {
+  .summary-item,
+  .settings-nav button,
+  .meter span {
     transition: none;
   }
 }

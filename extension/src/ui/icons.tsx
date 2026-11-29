@@ -97,3 +97,7 @@ export const ViewIcon = make(ViewGlyph);
 import { Flag02Icon, MicOff01Icon } from '@hugeicons/core-free-icons';
 export const FlagIcon = make(Flag02Icon);
 export const MicOffIcon = make(MicOff01Icon);
+// The settings sections that have no icon above.
+import { HardDriveIcon, InformationCircleIcon } from '@hugeicons/core-free-icons';
+export const StorageIcon = make(HardDriveIcon);
+export const InfoIcon = make(InformationCircleIcon);

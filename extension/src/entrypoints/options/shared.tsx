@@ -1,5 +1,19 @@
 import { useEffect } from 'react';
-import { AlertIcon } from '@/ui/icons';
+import { AlertIcon, DoneIcon } from '@/ui/icons';
+
+/** The list of sections shows the state of each one: a section says when its settings changed. */
+export function notifySettingsChanged() {
+  window.dispatchEvent(new Event('lens-settings-changed'));
+}
+
+/** The one sign of a saved change, beside the field that changed. */
+export function Saved({ text = 'Saved' }: { text?: string }) {
+  return (
+    <span className="small saved-note" role="status">
+      <DoneIcon size={14} /> {text}
+    </span>
+  );
+}
 
 export function Problem({ text }: { text: string }) {
   return (

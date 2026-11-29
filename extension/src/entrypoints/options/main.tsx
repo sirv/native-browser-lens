@@ -19,10 +19,12 @@ import {
   saveRemoteMcpConfig,
   type RemoteMcpConfig,
 } from '@/engine/mcp-sync';
+import { getSpeechConfig, type SpeechConfig } from '@/engine/speech';
 import { LensClient } from '@/lens-client';
 import { sitePattern } from '@/messages';
 import type { DestinationSettings } from '@/protocol/DestinationSettings';
 import type { SpeechStatus } from '@/protocol/SpeechStatus';
+import type { StorageUsage } from '@/protocol/StorageUsage';
 import type { VibeQSettings } from '@/protocol/VibeQSettings';
 import { trackerNames } from '@/tracker-drafts';
 import {
@@ -31,6 +33,7 @@ import {
   CompassIcon,
   DoneIcon,
   DraftIcon,
+  InfoIcon,
   LensMark,
   LinkIcon,
   MicIcon,
@@ -38,8 +41,10 @@ import {
   RocketIcon,
   ShieldIcon,
   SlidersIcon,
+  StorageIcon,
 } from '@/ui/icons';
-import { Problem, useLoadOnFocus } from './shared';
+import { useStored } from '../sidepanel/Record';
+import { Problem, Saved, formatBytes, notifySettingsChanged, useLoadOnFocus } from './shared';
 import { Voice } from './VoiceSettings';
 import { Storage } from './Storage';
 import { PrivacyRules } from './PrivacyRules';
@@ -54,63 +59,71 @@ const VIEW_KEY = 'lens.settings.view';
 const WIZARD_DONE_KEY = 'lens.settings.wizardDone';
 
 type ViewMode = 'wizard' | 'all';
-type StepId = 'destination' | 'voice' | 'ai' | 'agents' | 'privacy';
+/** The steps of the guided setup, and the sections of All settings. The address of the page names one: `options.html#agents`. */
+const STEP_IDS = ['destination', 'voice', 'ai', 'agents', 'finish'] as const;
+const SECTION_IDS = ['destination', 'voice', 'ai', 'agents', 'privacy', 'storage', 'about'] as const;
+type StepId = (typeof STEP_IDS)[number];
+type SectionId = (typeof SECTION_IDS)[number];
+type PanelId = StepId | SectionId;
+const isStep = (id: string | null): id is StepId => STEP_IDS.includes(id as StepId);
+const isSection = (id: string | null): id is SectionId => SECTION_IDS.includes(id as SectionId);
+/** The steps a person can skip. */
+const SKIPPABLE: PanelId[] = ['destination', 'ai', 'agents'];
 
-interface StepDef {
-  id: StepId;
-  shortTitle: string;
-  title: string;
-  subtitle: string;
-  optional: boolean;
-  icon: typeof LinkIcon;
-}
-
-const STEPS: StepDef[] = [
-  {
-    id: 'destination',
-    shortTitle: 'Destination',
-    title: 'Where should bug reports go?',
-    subtitle: 'Pick a default issue tracker or connect VibeQ. You can always export a ZIP or copy Markdown without one.',
-    optional: false,
+/** One heading and one sentence for each panel: `setup` in the guided setup, `text` in All settings. */
+const PANELS: Record<PanelId, { name: string; icon: typeof LinkIcon; setup?: [string, string]; text: string }> = {
+  destination: {
+    name: 'Destination',
     icon: LinkIcon,
+    setup: [
+      'Where do your bug reports go?',
+      'Lens opens a draft there when you create a review. If you do not know yet, skip this step. You can choose when you create your first review.',
+    ],
+    text: 'Lens opens a draft there when you create a review.',
   },
-  {
-    id: 'voice',
-    shortTitle: 'Voice',
-    title: 'Set up voice narration',
-    subtitle: 'Talk through bugs while you click. Transcribe 100% locally in your browser or with a Groq/OpenAI key.',
-    optional: true,
+  voice: {
+    name: 'Voice',
     icon: MicIcon,
+    setup: ['Do you want to talk while you record?', 'Say what is wrong as you click. Lens writes your words beside the steps.'],
+    text: 'Say what is wrong as you click. Lens writes your words beside the steps.',
   },
-  {
-    id: 'ai',
-    shortTitle: 'AI summaries',
-    title: 'Add an AI model for auto-drafting',
-    subtitle: 'Bring your own API key to write titles and findings, split long sessions into tasks, and check duplicates.',
-    optional: true,
+  ai: {
+    name: 'AI draft',
     icon: DraftIcon,
+    setup: [
+      'Let a model write the title and the findings',
+      'Optional. After a recording, a model reads the steps, the failed requests and your words, and writes a first report. You check it.',
+    ],
+    text: 'A model reads the steps, the failed requests and your words, and writes a first report. You check it.',
   },
-  {
-    id: 'agents',
-    shortTitle: 'Coding agents',
-    title: 'Connect Claude Code, Cursor, or Codex',
-    subtitle: 'Sync reviewed reports to Remote HTTP MCP so coding agents inspect steps, HARs, screenshots, and Playwright tests.',
-    optional: true,
+  agents: {
+    name: 'Coding agents',
     icon: AgentIcon,
+    setup: [
+      'Let a coding agent read your reviews',
+      'Optional. Claude Code, Codex and Cursor can read a reviewed report: the steps, the HAR, the screenshots and a Playwright test.',
+    ],
+    text: 'Claude Code, Codex and Cursor can read a reviewed report: the steps, the HAR, the screenshots and a Playwright test.',
   },
-  {
-    id: 'privacy',
-    shortTitle: 'Privacy',
-    title: 'Review your setup, storage & privacy',
-    subtitle: 'Check what is ready, configure local IndexedDB retention, and add custom redaction rules.',
-    optional: false,
+  finish: {
+    name: 'Finish',
+    icon: RocketIcon,
+    setup: ['You are ready to record', 'Open a site, open the Lens side panel and press Record.'],
+    text: '',
+  },
+  privacy: {
+    name: 'Privacy rules',
     icon: ShieldIcon,
+    text: 'Lens always removes passwords, tokens, cookies and card numbers. Add rules for the data of your product. Each box saves when you leave it.',
   },
-];
+  storage: { name: 'Storage', icon: StorageIcon, text: 'What Lens keeps on this computer, and for how long.' },
+  about: { name: 'About', icon: InfoIcon, text: 'Sirv Lens' },
+};
 
 interface SetupSnapshot {
   destination: DestinationSettings | null;
   speech: SpeechStatus | null;
+  speechConfig: SpeechConfig | null;
   llm: LlmConfig | null;
   mcp: RemoteMcpConfig | null;
 }
@@ -121,101 +134,112 @@ interface StepState {
   detail: string;
 }
 
+const LLM_ORDER: LlmProvider[] = ['openrouter', 'anthropic', 'openai', 'gemini', 'custom'];
 const PROVIDER_LABELS: Record<LlmProvider, string> = {
   openrouter: 'OpenRouter',
   anthropic: 'Anthropic',
   openai: 'OpenAI',
-  gemini: 'Gemini',
-  custom: 'Local / Custom',
+  gemini: 'Google Gemini',
+  custom: 'A model on my computer',
 };
 
-function notifySettingsChanged() {
-  window.dispatchEvent(new Event('lens-settings-changed'));
-}
-
-function readInitialView(): ViewMode {
-  const params = new URLSearchParams(window.location.search);
-  const viewParam = params.get('view');
-  if (viewParam === 'all') return 'all';
-  if (viewParam === 'wizard' || params.get('setup') === '1' || params.get('step')) return 'wizard';
+function stored(key: string): string | null {
   try {
-    const saved = localStorage.getItem(VIEW_KEY);
-    if (saved === 'all' || saved === 'wizard') return saved;
+    return localStorage.getItem(key);
   } catch {
-    // ignore storage errors
+    return null;
   }
-  return 'wizard';
 }
-
-function readInitialStep(): StepId {
-  const params = new URLSearchParams(window.location.search);
-  const requested = params.get('step') as StepId | null;
-  if (requested && STEPS.some((s) => s.id === requested)) return requested;
-  return 'destination';
-}
-
-function readWizardDone(): boolean {
+function store(key: string, value: string) {
   try {
-    return localStorage.getItem(WIZARD_DONE_KEY) === '1';
+    localStorage.setItem(key, value);
   } catch {
-    return false;
+    // The page works without the storage: it only forgets the layout.
   }
 }
 
-function computeStepStates(snapshot: SetupSnapshot, wizardDone: boolean): Record<StepId, StepState> {
-  const destTracker = snapshot.destination?.choice?.tracker ?? null;
-  const destReady = Boolean(destTracker);
-  const destDetail = destTracker
-    ? trackerNames[destTracker]
-    : snapshot.destination?.vibeqConnected
-      ? 'VibeQ connected'
-      : 'Not chosen';
-
-  const speechState = snapshot.speech?.model.state;
-  const voiceReady = speechState === 'ready';
-  const voiceDownloading = speechState === 'downloading';
-  const voiceDetail = voiceReady
-    ? `Ready (${snapshot.speech?.engines[0] ?? 'local'})`
-    : voiceDownloading
-      ? 'Downloading…'
-      : 'Not set up';
-
-  const configuredLlm = snapshot.llm
-    ? (['openrouter', 'anthropic', 'openai', 'gemini', 'custom'] as LlmProvider[]).filter((p) =>
-        isLlmProviderConfigured(snapshot.llm!, p),
-      )
-    : [];
-  const firstConfigured = configuredLlm[0] ?? null;
-  const activeLlm = snapshot.llm?.provider ?? firstConfigured;
-  const aiReady = firstConfigured !== null;
-  const aiDetail = aiReady
-    ? activeLlm && snapshot.llm && isLlmProviderConfigured(snapshot.llm, activeLlm)
-      ? PROVIDER_LABELS[activeLlm]
-      : PROVIDER_LABELS[firstConfigured]
-    : 'Optional';
-
-  const mcpReady = Boolean(snapshot.mcp?.enabled && snapshot.mcp.token);
-  const mcpDetail = mcpReady ? 'MCP active' : 'Optional';
-
+function readInitial(): { view: ViewMode; step: StepId; section: SectionId } {
+  const params = new URLSearchParams(window.location.search);
+  const hash = window.location.hash.slice(1);
+  // The last step had the name "privacy" before.
+  const asked = params.get('step') === 'privacy' ? 'finish' : params.get('step');
+  const saved = stored(VIEW_KEY);
+  let view: ViewMode = saved === 'all' ? 'all' : 'wizard';
+  if (isStep(hash) !== isSection(hash)) view = isStep(hash) ? 'wizard' : 'all';
+  if (params.get('view') === 'wizard' || params.get('setup') === '1' || asked) view = 'wizard';
+  if (params.get('view') === 'all') view = 'all';
   return {
-    destination: { ready: destReady, detail: destDetail },
-    voice: { ready: voiceReady, inProgress: voiceDownloading, detail: voiceDetail },
-    ai: { ready: aiReady, detail: aiDetail },
-    agents: { ready: mcpReady, detail: mcpDetail },
-    privacy: { ready: wizardDone, detail: wizardDone ? 'All set' : 'Local defaults' },
+    view,
+    step: isStep(hash) ? hash : isStep(asked) ? asked : 'destination',
+    section: isSection(hash) ? hash : 'destination',
   };
 }
 
+function computeStepStates(
+  snapshot: SetupSnapshot,
+  voiceOn: boolean,
+  wizardDone: boolean,
+  wizard: boolean,
+): Record<StepId, StepState> {
+  const destTracker = snapshot.destination?.choice?.tracker ?? null;
+
+  const speech = snapshot.speechConfig;
+  const speechState = snapshot.speech?.model.state;
+  let voice: StepState;
+  if (!voiceOn) voice = { ready: false, detail: 'No voice' };
+  else if (speech && speech.backend !== 'local') {
+    const name = speech.backend === 'openai' ? 'OpenAI' : 'Groq';
+    const hasKey = Boolean((speech.backend === 'openai' ? speech.openaiApiKey : speech.groqApiKey).trim());
+    voice = { ready: hasKey, detail: hasKey ? (wizard ? `${name} key` : `With my own key · ${name}`) : `${name}: no key` };
+  } else {
+    voice = {
+      ready: speechState === 'ready',
+      inProgress: speechState === 'downloading',
+      detail:
+        speechState === 'downloading'
+          ? 'Downloading…'
+          : wizard
+            ? 'This computer'
+            : `On this computer · ${speechState === 'ready' ? 'ready' : 'no model yet'}`,
+    };
+  }
+
+  const llm = snapshot.llm;
+  const firstConfigured = llm ? (LLM_ORDER.find((p) => isLlmProviderConfigured(llm, p)) ?? null) : null;
+  const activeLlm = llm?.provider && isLlmProviderConfigured(llm, llm.provider) ? llm.provider : firstConfigured;
+  const mcpReady = Boolean(snapshot.mcp?.enabled && snapshot.mcp.token);
+
+  return {
+    destination: { ready: Boolean(destTracker), detail: destTracker ? trackerNames[destTracker] : 'Not chosen' },
+    voice,
+    ai: {
+      ready: activeLlm !== null,
+      detail: activeLlm ? PROVIDER_LABELS[activeLlm] : wizard ? 'Optional' : 'No provider',
+    },
+    agents: { ready: mcpReady, detail: mcpReady ? 'On' : wizard ? 'Optional' : 'Off' },
+    finish: { ready: wizardDone, detail: wizardDone ? 'Done' : 'Check and start' },
+  };
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
 function Settings() {
   const [client] = useState(() => new LensClient());
+  const [initial] = useState(readInitial);
   const [version, setVersion] = useState<string | null>(null);
-  const [view, setView] = useState<ViewMode>(readInitialView);
-  const [step, setStep] = useState<StepId>(readInitialStep);
-  const [wizardDone, setWizardDone] = useState<boolean>(readWizardDone);
+  const [view, setView] = useState<ViewMode>(initial.view);
+  const [step, setStep] = useState<StepId>(initial.step);
+  const [section, setSection] = useState<SectionId>(initial.section);
+  const [wizardDone, setWizardDone] = useState(() => stored(WIZARD_DONE_KEY) === '1');
   const [justFinished, setJustFinished] = useState(false);
+  /** The same flag as "Record my voice" in the side panel. */
+  const [voiceOn] = useStored('lens.voice', true);
+  const [ruleCount, setRuleCount] = useState<number | null>(null);
+  const [usage, setUsage] = useState<StorageUsage | null>(null);
   const [snapshot, setSnapshot] = useState<SetupSnapshot>({
     destination: null,
     speech: null,
+    speechConfig: null,
     llm: null,
     mcp: null,
   });
@@ -229,13 +253,14 @@ function Settings() {
   }, [client]);
 
   const loadSnapshot = useCallback(async () => {
-    const [destination, speech, llm, mcp] = await Promise.all([
+    const [destination, speech, speechConfig, llm, mcp] = await Promise.all([
       client.request({ method: 'getDestination' }).catch(() => null),
       client.request({ method: 'speechStatus' }).catch(() => null),
+      getSpeechConfig().catch(() => null),
       getLlmConfig().catch(() => null),
       getRemoteMcpConfig().catch(() => null),
     ]);
-    setSnapshot({ destination, speech, llm, mcp });
+    setSnapshot({ destination, speech, speechConfig, llm, mcp });
   }, [client]);
 
   useLoadOnFocus(loadSnapshot);
@@ -250,186 +275,219 @@ function Settings() {
     };
   }, [loadSnapshot]);
 
-  const states = computeStepStates(snapshot, wizardDone);
-  const stepIndex = Math.max(
-    0,
-    STEPS.findIndex((s) => s.id === step),
-  );
-  const currentStep = STEPS[stepIndex]!;
-  const prevStep = stepIndex > 0 ? (STEPS[stepIndex - 1] ?? null) : null;
-  const nextStep = stepIndex < STEPS.length - 1 ? (STEPS[stepIndex + 1] ?? null) : null;
-  const configuredCount = (['destination', 'voice', 'ai', 'agents'] as StepId[]).filter((id) => states[id].ready).length;
+  const wizard = view === 'wizard';
+  const current: PanelId = wizard ? step : section;
+  const states = computeStepStates(snapshot, voiceOn, wizardDone, wizard);
+  const stepIndex = STEP_IDS.indexOf(step);
+  const prevStep = STEP_IDS[stepIndex - 1] ?? null;
+  const nextStep = STEP_IDS[stepIndex + 1] ?? null;
+  /** The state of each section, as the list of sections shows it. */
+  const details: Record<SectionId, string> = {
+    destination: states.destination.detail,
+    voice: states.voice.detail,
+    ai: states.ai.detail,
+    agents: states.agents.detail,
+    privacy: ruleCount ? `${plural(ruleCount, 'rule')} of your own` : 'The standard rules',
+    storage: usage
+      ? `${formatBytes(usage.totalBytes)} · ${usage.retentionDays === null ? 'kept forever' : `kept ${usage.retentionDays} days`}`
+      : '',
+    about: version ? `Version ${version}` : '',
+  };
+  const sentences: Partial<Record<PanelId, string>> = {
+    storage: usage
+      ? `${plural(usage.observationCount, 'recording')} and ${plural(usage.reviewCount, 'review')} on this computer.`
+      : undefined,
+    about: version ? `Sirv Lens ${version}` : undefined,
+  };
+  const [title, sentence] = wizard
+    ? (PANELS[current].setup ?? [PANELS[current].name, PANELS[current].text])
+    : [PANELS[current].name, sentences[current] ?? PANELS[current].text];
 
-  function changeView(nextView: ViewMode) {
+  function show(nextView: ViewMode, id: PanelId) {
     setView(nextView);
+    if (nextView === 'wizard' && isStep(id)) setStep(id);
+    if (nextView === 'all' && isSection(id)) setSection(id);
     setJustFinished(false);
-    try {
-      localStorage.setItem(VIEW_KEY, nextView);
-    } catch {
-      // ignore storage errors
-    }
+    store(VIEW_KEY, nextView);
+    history.replaceState(null, '', `#${id}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-
-  function goToStep(nextStepId: StepId) {
-    setStep(nextStepId);
-    setJustFinished(false);
-    if (view !== 'wizard') {
-      document.querySelector(`[data-step-group="${nextStepId}"]`)?.scrollIntoView({ behavior: 'smooth' });
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+  /** The other layout opens on the same subject, when it has one. */
+  function changeView(nextView: ViewMode) {
+    if (nextView === view) return;
+    const same = nextView === 'wizard' ? isStep(section) : isSection(step);
+    show(nextView, same ? current : nextView === 'wizard' ? step : section);
   }
+  const go = (id: PanelId) => show(view, id);
 
   function finishSetup() {
     setWizardDone(true);
     setJustFinished(true);
-    try {
-      localStorage.setItem(WIZARD_DONE_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
+    store(WIZARD_DONE_KEY, '1');
+    // The setup is done: the page opens on All settings from now on.
+    store(VIEW_KEY, 'all');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   return (
-    <main className={`page settings ${view === 'wizard' ? 'settings-wizard' : 'settings-all'}`}>
+    <main className={`page settings ${wizard ? 'settings-wizard' : 'settings-all'}`}>
       <header className="settings-head">
         <div className="settings-brand">
           <LensMark />
-          <h1>Settings</h1>
-          {version && <span className="version-badge small muted num">v{version}</span>}
+          <h1>{wizard ? 'Set up Lens' : 'Settings'}</h1>
         </div>
         <div className="segmented view-toggle" role="group" aria-label="Settings layout">
-          <button
-            type="button"
-            className="btn btn-sm"
-            aria-pressed={view === 'wizard'}
-            onClick={() => changeView('wizard')}
-          >
+          <button type="button" className="btn btn-sm" aria-pressed={wizard} onClick={() => changeView('wizard')}>
             <CompassIcon size={14} />
             Guided setup
           </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            aria-pressed={view === 'all'}
-            onClick={() => changeView('all')}
-          >
+          <button type="button" className="btn btn-sm" aria-pressed={!wizard} onClick={() => changeView('all')}>
             <SlidersIcon size={14} />
             All settings
           </button>
         </div>
       </header>
 
-      {view === 'wizard' ? (
-        <WizardStepper
-          steps={STEPS}
-          current={step}
-          states={states}
-          configuredCount={configuredCount}
-          onSelect={goToStep}
-        />
+      {wizard ? (
+        <nav className="card wizard-stepper" aria-label="Setup steps">
+          <ol className="wizard-step-list">
+            {STEP_IDS.map((id, idx) => {
+              const st = states[id];
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    className="wizard-step-btn"
+                    data-active={id === step || undefined}
+                    data-ready={st.ready || undefined}
+                    aria-current={id === step ? 'step' : undefined}
+                    onClick={() => go(id)}
+                  >
+                    <span className="wizard-step-badge" aria-hidden="true">
+                      {st.inProgress ? (
+                        <span className="spinner" />
+                      ) : st.ready ? (
+                        <DoneIcon size={14} />
+                      ) : (
+                        <span className="num">{idx + 1}</span>
+                      )}
+                    </span>
+                    <span className="wizard-step-copy">
+                      <span className="wizard-step-name">{PANELS[id].name}</span>
+                      <span className="wizard-step-detail">{st.detail}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
       ) : (
-        <StatusLine states={states} onJump={goToStep} />
+        <nav className="settings-nav" aria-label="Sections">
+          {SECTION_IDS.map((id) => {
+            const Icon = PANELS[id].icon;
+            return (
+              <button key={id} type="button" aria-current={id === section ? 'page' : undefined} onClick={() => go(id)}>
+                <Icon />
+                <span>
+                  <strong>{PANELS[id].name}</strong>
+                  <span className="small muted num">{details[id]}</span>
+                </span>
+              </button>
+            );
+          })}
+        </nav>
       )}
 
-      {view === 'wizard' && (
+      <div className="settings-body">
         <div className="wizard-stage-head">
-          <div className="wizard-stage-meta">
-            <span className="small muted num">
-              Step {stepIndex + 1} of {STEPS.length}
-            </span>
-            {states[currentStep.id].ready ? (
-              <span className="pill" data-tone="success">
-                {currentStep.id === 'privacy' ? 'Completed' : 'Configured'}
-              </span>
-            ) : states[currentStep.id].inProgress ? (
-              <span className="pill" data-tone="info">
-                Downloading…
-              </span>
-            ) : currentStep.id === 'privacy' ? (
-              <span className="pill" data-tone="info">
-                Final review
-              </span>
-            ) : currentStep.optional ? (
-              <span className="pill">Optional</span>
-            ) : (
-              <span className="pill" data-tone="warning">
-                Recommended
-              </span>
-            )}
-          </div>
-          <h2 className="wizard-stage-title">{currentStep.title}</h2>
-          <p className="small muted">{currentStep.subtitle}</p>
-        </div>
-      )}
-
-      <div className="wizard-panels">
-        <div className="wizard-panel" data-step-group="destination" hidden={view === 'wizard' && step !== 'destination'}>
-          <DestinationForm client={client} />
-          <VibeQ client={client} />
+          <h2 className="wizard-stage-title">{title}</h2>
+          <p className="small muted num">{sentence}</p>
         </div>
 
-        <div className="wizard-panel" data-step-group="voice" hidden={view === 'wizard' && step !== 'voice'}>
+        <div className="wizard-panel" hidden={current !== 'destination'}>
+          <DestinationForm client={client} vibeq={<VibeQ client={client} />} />
+        </div>
+        <div className="wizard-panel" hidden={current !== 'voice'}>
           <Voice client={client} />
         </div>
-
-        <div className="wizard-panel" data-step-group="ai" hidden={view === 'wizard' && step !== 'ai'}>
+        <div className="wizard-panel" hidden={current !== 'ai'}>
           <Models />
         </div>
-
-        <div className="wizard-panel" data-step-group="agents" hidden={view === 'wizard' && step !== 'agents'}>
+        <div className="wizard-panel" hidden={current !== 'agents'}>
           <CodingAgents />
         </div>
-
-        <div className="wizard-panel" data-step-group="privacy" hidden={view === 'wizard' && step !== 'privacy'}>
-          {view === 'wizard' && (
-            <SetupSummary
-              states={states}
-              justFinished={justFinished}
-              onEditStep={goToStep}
-              onShowAll={() => changeView('all')}
-            />
-          )}
-          <Storage client={client} />
-          <PrivacyRules client={client} />
-          <section className="card settings-section" aria-label="Privacy">
-            <h2>What Lens reads</h2>
-            <p className="small muted">
-              Lens runs completely inside your browser and stores recordings locally in IndexedDB. It reads a site only
-              after you allow it from the side panel. While it collects network bodies and console messages, Chrome shows
-              a bar that says Lens started debugging this browser; you can pause collection anytime from the side panel.
-            </p>
-            {import.meta.env.FIREFOX !== true && <IncognitoNote />}
-          </section>
-        </div>
+        {wizard ? (
+          <div className="wizard-panel" hidden={current !== 'finish'}>
+            <SetupSummary states={states} justFinished={justFinished} onEditStep={go} onShowRules={() => show('all', 'privacy')} />
+          </div>
+        ) : (
+          <>
+            <div className="wizard-panel" hidden={current !== 'privacy'}>
+              <PrivacyRules client={client} onCount={setRuleCount} />
+            </div>
+            <div className="wizard-panel" hidden={current !== 'storage'}>
+              <Storage client={client} onUsage={setUsage} />
+            </div>
+            <div className="wizard-panel" hidden={current !== 'about'}>
+              <section className="card settings-section" aria-label="What Lens reads">
+                <h3>What Lens reads</h3>
+                <p className="small muted">
+                  Lens runs in your browser and keeps recordings on this computer. It reads a site only after you allow
+                  it from the side panel. While it reads the network and the console, Chrome shows a bar that says Lens
+                  started debugging this browser. You can pause Lens at any time from the side panel.
+                </p>
+                {import.meta.env.FIREFOX !== true && <IncognitoNote />}
+                <p className="small">
+                  <a
+                    href="#destination"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      show('wizard', 'destination');
+                    }}
+                  >
+                    Run the guided setup again
+                  </a>{' '}
+                  ·{' '}
+                  <a href="https://lens.sirv.studio/privacy" target="_blank" rel="noreferrer">
+                    Privacy policy
+                  </a>{' '}
+                  ·{' '}
+                  <a href="https://lens.sirv.studio/support" target="_blank" rel="noreferrer">
+                    Support
+                  </a>
+                </p>
+              </section>
+            </div>
+          </>
+        )}
       </div>
 
-      {view === 'wizard' && (
-        <footer className="wizard-footer" aria-label="Wizard navigation">
+      {wizard && (
+        <footer className="wizard-footer" aria-label="Setup navigation">
           <div className="wizard-footer-left">
             {prevStep ? (
-              <button type="button" className="btn btn-secondary" onClick={() => goToStep(prevStep.id)}>
+              <button type="button" className="btn btn-secondary" onClick={() => go(prevStep)}>
                 <BackIcon size={15} />
                 Back
               </button>
             ) : (
-              <span className="small muted">Changes save automatically</span>
+              <span className="small muted">Changes save at once.</span>
             )}
           </div>
           <div className="wizard-footer-right">
-            {nextStep && currentStep.optional && !states[currentStep.id].ready && (
-              <button type="button" className="btn btn-ghost" onClick={() => goToStep(nextStep.id)}>
+            {nextStep && SKIPPABLE.includes(step) && !states[step].ready && (
+              <button type="button" className="btn btn-ghost" onClick={() => go(nextStep)}>
                 Skip for now
               </button>
             )}
             {nextStep ? (
-              <button type="button" className="btn btn-primary" onClick={() => goToStep(nextStep.id)}>
-                Next: {nextStep.shortTitle}
+              <button type="button" className="btn btn-primary" onClick={() => go(nextStep)}>
+                Next: {PANELS[nextStep].name}
                 <NextIcon size={15} />
               </button>
             ) : justFinished ? (
-              <button type="button" className="btn btn-secondary" onClick={() => changeView('all')}>
+              <button type="button" className="btn btn-secondary" onClick={() => show('all', 'destination')}>
                 <SlidersIcon size={14} />
                 View all settings
               </button>
@@ -446,169 +504,75 @@ function Settings() {
   );
 }
 
-function WizardStepper({
-  steps,
-  current,
-  states,
-  configuredCount,
-  onSelect,
-}: {
-  steps: StepDef[];
-  current: StepId;
-  states: Record<StepId, StepState>;
-  configuredCount: number;
-  onSelect: (id: StepId) => void;
-}) {
-  const currentIndex = steps.findIndex((s) => s.id === current);
-  const progressPct = Math.round(((currentIndex + 1) / steps.length) * 100);
+/** The checklist says what happens without a choice. */
+const NOT_SET: Partial<Record<StepId, string>> = {
+  destination: 'Not chosen. You can choose at your first review.',
+  ai: 'No provider: I write the report',
+  agents: 'Off',
+};
 
-  return (
-    <nav className="card wizard-stepper" aria-label="Setup steps">
-      <div className="wizard-stepper-top">
-        <span className="small muted">
-          <strong className="num">{configuredCount} of 4</strong> integrations configured
-        </span>
-        <span className="small muted num">{progressPct}%</span>
-      </div>
-      <div className="wizard-progress-track" aria-hidden="true">
-        <div className="wizard-progress-fill" style={{ width: `${progressPct}%` }} />
-      </div>
-      <ol className="wizard-step-list">
-        {steps.map((s, idx) => {
-          const st = states[s.id];
-          const active = s.id === current;
-          return (
-            <li key={s.id}>
-              <button
-                type="button"
-                className="wizard-step-btn"
-                data-active={active || undefined}
-                data-ready={st.ready || undefined}
-                aria-current={active ? 'step' : undefined}
-                onClick={() => onSelect(s.id)}
-              >
-                <span className="wizard-step-badge" aria-hidden="true">
-                  {st.inProgress ? (
-                    <span className="spinner" />
-                  ) : st.ready ? (
-                    <DoneIcon size={14} />
-                  ) : (
-                    <span className="num">{idx + 1}</span>
-                  )}
-                </span>
-                <span className="wizard-step-copy">
-                  <span className="wizard-step-name">{s.shortTitle}</span>
-                  <span className="wizard-step-detail">{st.detail}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
-
+/** The last step: what the person chose, with a way back to each choice. */
 function SetupSummary({
   states,
   justFinished,
   onEditStep,
-  onShowAll,
+  onShowRules,
 }: {
   states: Record<StepId, StepState>;
   justFinished: boolean;
   onEditStep: (id: StepId) => void;
-  onShowAll: () => void;
+  onShowRules: () => void;
 }) {
-  const summarySteps = STEPS.slice(0, 4);
   return (
     <section className="card settings-section setup-summary" aria-label="Setup summary">
       {justFinished && (
         <div className="notice setup-complete-banner" data-tone="info" role="status">
           <DoneIcon size={16} />
           <div>
-            <strong>You&apos;re all set to record.</strong> Open the Sirv Lens side panel on any tab, allow the site,
-            and hit <strong>Record</strong>.
+            <strong>The setup is done.</strong> Open the Lens side panel on a tab, allow the site and press{' '}
+            <strong>Record</strong>.
           </div>
         </div>
       )}
-      <div className="section-row">
-        <div className="section">
-          <h2>Setup checklist</h2>
-          <p className="small muted">Everything saves locally in this browser profile. Jump back to tweak any step.</p>
-        </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onShowAll}>
-          Open all settings
-        </button>
-      </div>
       <div className="summary-grid">
-        {summarySteps.map((s) => {
-          const st = states[s.id];
-          const Icon = s.icon;
+        {STEP_IDS.slice(0, 4).map((id) => {
+          const st = states[id];
+          const Icon = PANELS[id].icon;
           return (
-            <button key={s.id} type="button" className="summary-item" onClick={() => onEditStep(s.id)}>
+            <button key={id} type="button" className="summary-item" onClick={() => onEditStep(id)}>
               <span className="summary-icon" data-ready={st.ready || undefined}>
                 {st.ready ? <DoneIcon size={15} /> : <Icon size={15} />}
               </span>
               <span className="summary-text">
-                <span className="summary-title">{s.shortTitle}</span>
-                <span className="small muted">{st.detail}</span>
+                <span className="summary-title">{PANELS[id].name}</span>
+                <span className="small muted">
+                  {st.ready || id === 'voice' ? st.detail : NOT_SET[id]}
+                </span>
               </span>
-              <span className="summary-action small">{st.ready ? 'Edit' : 'Set up'}</span>
+              <span className="summary-action small">Change</span>
             </button>
           );
         })}
       </div>
+      <p className="small muted">
+        <ShieldIcon size={14} /> Lens runs in your browser and keeps recordings on this computer. It reads a site only
+        after you allow it. Privacy rules and storage are in{' '}
+        <a
+          href="#privacy"
+          onClick={(e) => {
+            e.preventDefault();
+            onShowRules();
+          }}
+        >
+          All settings
+        </a>
+        .
+      </p>
     </section>
   );
 }
 
-function StatusLine({
-  states,
-  onJump,
-}: {
-  states: Record<StepId, StepState>;
-  onJump: (id: StepId) => void;
-}) {
-  const items: Array<{ id: StepId; label: string; ok: boolean }> = [
-    {
-      id: 'destination',
-      label: states.destination.ready ? `Destination: ${states.destination.detail}` : 'Destination: not chosen',
-      ok: states.destination.ready,
-    },
-    {
-      id: 'voice',
-      label: states.voice.ready ? `Voice: ${states.voice.detail}` : 'Voice: click Download in Voice notes',
-      ok: states.voice.ready,
-    },
-    {
-      id: 'ai',
-      label: states.ai.ready ? `AI model: ${states.ai.detail}` : 'AI model: add an API key',
-      ok: states.ai.ready,
-    },
-    {
-      id: 'agents',
-      label: states.agents.ready ? 'Remote MCP: enabled' : 'Remote MCP: off',
-      ok: states.agents.ready,
-    },
-  ];
-  return (
-    <nav className="status-line" aria-label="Status">
-      {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          className="pill"
-          data-tone={item.ok ? 'success' : 'warning'}
-          onClick={() => onJump(item.id)}
-        >
-          {item.label}
-        </button>
-      ))}
-    </nav>
-  );
-}
-
+/** The VibeQ sign-in. It shows only to a person who chooses VibeQ, or who is signed in. */
 function VibeQ({ client }: { client: LensClient }) {
   const [settings, setSettings] = useState<VibeQSettings | null>(null);
   const [address, setAddress] = useState('');
@@ -721,11 +685,7 @@ function VibeQ({ client }: { client: LensClient }) {
   const host = settings.endpoint ? new URL(settings.endpoint).host : '';
 
   return (
-    <section className="card settings-section" aria-label="VibeQ">
-      <div className="section">
-        <h2>VibeQ</h2>
-        <p className="small muted">Connect your workspace to file reviewed evidence and check for duplicate tasks.</p>
-      </div>
+    <div className="vibeq" role="group" aria-label="VibeQ">
       {signedIn ? (
         <div className="account" role="status" aria-label="VibeQ account">
           <span className="avatar" aria-hidden="true">
@@ -776,7 +736,7 @@ function VibeQ({ client }: { client: LensClient }) {
         </>
       )}
       {problem && <Problem text={problem} />}
-    </section>
+    </div>
   );
 }
 
@@ -794,7 +754,7 @@ function TokenForm({ address, save }: { address: string; save: (endpoint: string
   }
   return (
     <details className="token-form">
-      <summary className="small muted">Use a personal token instead</summary>
+      <summary className="small muted">Use a personal token</summary>
       <form onSubmit={submit}>
         <input
           aria-label="Personal token"
@@ -827,15 +787,15 @@ async function mintToken(origin: string): Promise<string | null> {
   return token;
 }
 
-/** Direct BYOK LLM API keys (OpenRouter, Anthropic, OpenAI, Gemini) for findings, task splitting, and duplicate checks. */
+/** The model that writes the first report: one provider, then only the fields of that provider. */
 function Models() {
   const [config, setConfig] = useState<LlmConfig | null>(null);
   const [liveModels, setLiveModels] = useState<string[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
-  const [verifyingProvider, setVerifyingProvider] = useState<LlmProvider | null>(null);
-  const [verifyByProvider, setVerifyByProvider] = useState<Partial<Record<LlmProvider, { ok: boolean; text: string }>>>({});
+  const [verifying, setVerifying] = useState(false);
+  const [verified, setVerified] = useState<{ ok: boolean; text: string } | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -846,13 +806,9 @@ function Models() {
   }, []);
   useLoadOnFocus(load);
 
-  const activeProvider: LlmProvider | null = config
-    ? config.provider ??
-      (['openrouter', 'anthropic', 'openai', 'gemini', 'custom'] as LlmProvider[]).find((p) =>
-        isLlmProviderConfigured(config, p),
-      ) ??
-      null
-    : null;
+  /** No provider chosen: Lens uses the first one that has a key or an address. */
+  const firstConfigured = config ? (LLM_ORDER.find((p) => isLlmProviderConfigured(config, p)) ?? null) : null;
+  const activeProvider: LlmProvider | null = config ? (config.provider ?? firstConfigured) : null;
   const activeConfigured = Boolean(config && activeProvider && isLlmProviderConfigured(config, activeProvider));
   const activeKey = config && activeProvider ? config.keys[activeProvider] : '';
   const customBaseUrl = config?.customBaseUrl ?? '';
@@ -891,6 +847,7 @@ function Models() {
   async function update(patch: Partial<LlmConfig>) {
     setProblem(null);
     setSavedNotice(false);
+    setVerified(null);
     const optimistic: LlmConfig = {
       ...config!,
       ...patch,
@@ -907,309 +864,245 @@ function Models() {
     }
   }
 
-  async function verifyCustomEndpoint() {
+  async function verify() {
+    const provider = activeProvider!;
     const base = normalizeCustomBaseUrl(config!.customBaseUrl);
-    setVerifyingProvider('custom');
-    setVerifyByProvider((cur) => ({ ...cur, custom: undefined }));
+    setVerifying(true);
+    setVerified(null);
     try {
-      if (base) {
-        const origin = new URL(base).origin;
-        if (browser.permissions?.request) {
-          await browser.permissions.request({ origins: [sitePattern(origin)] }).catch(() => false);
-        }
+      if (provider === 'custom' && base && browser.permissions?.request) {
+        await browser.permissions.request({ origins: [sitePattern(new URL(base).origin)] }).catch(() => false);
       }
-      const res = await verifyLlmApiKey('custom', config!.keys.custom, base);
-      setVerifyByProvider((cur) => ({ ...cur, custom: { ok: true, text: res.detail } }));
-      if (res.models?.length) {
+      const res = await verifyLlmApiKey(provider, config!.keys[provider], provider === 'custom' ? base : undefined);
+      if (provider === 'custom' && res.models?.length) {
         setLiveModels(res.models);
-        if (!config!.model && res.models[0]) {
-          void update({ model: res.models[0] });
-        }
+        if (!config!.model && res.models[0]) await update({ model: res.models[0] });
       }
+      setVerified({ ok: true, text: res.detail });
     } catch (error) {
-      setVerifyByProvider((cur) => ({ ...cur, custom: { ok: false, text: (error as Error).message } }));
+      setVerified({ ok: false, text: (error as Error).message });
     } finally {
-      setVerifyingProvider(null);
+      setVerifying(false);
     }
   }
 
   const normalizedCustom = normalizeCustomBaseUrl(config.customBaseUrl);
-  const providers: Array<[LlmProvider | null, string, string]> = [
-    [null, 'Automatic', 'Uses the first configured provider (OpenRouter → Anthropic → OpenAI → Gemini → Local / Custom).'],
-    ['openrouter', `OpenRouter (${DEFAULT_LLM_MODELS.openrouter})`, config.keys.openrouter ? 'API key saved' : 'No key set'],
-    ['anthropic', `Anthropic (${DEFAULT_LLM_MODELS.anthropic})`, config.keys.anthropic ? 'API key saved' : 'No key set'],
-    ['openai', `OpenAI (${DEFAULT_LLM_MODELS.openai})`, config.keys.openai ? 'API key saved' : 'No key set'],
-    ['gemini', `Google Gemini (${DEFAULT_LLM_MODELS.gemini})`, config.keys.gemini ? 'API key saved' : 'No key set'],
-    [
-      'custom',
-      'Local / Custom (OpenAI-compatible)',
-      normalizedCustom ? normalizedCustom : 'Ollama, LM Studio, LiteLLM, or a local Claude/Codex proxy',
-    ],
-  ];
-
-  const keyInputs: Array<{ id: Exclude<LlmProvider, 'custom'>; label: string; placeholder: string }> = [
-    { id: 'openrouter', label: 'OpenRouter API key', placeholder: 'sk-or-v1-...' },
-    { id: 'anthropic', label: 'Anthropic API key', placeholder: 'sk-ant-...' },
-    { id: 'openai', label: 'OpenAI API key', placeholder: 'sk-...' },
-    { id: 'gemini', label: 'Google Gemini API key', placeholder: 'AIza...' },
-  ];
-
   const customPresets = [
-    ['Ollama (:11434)', 'http://127.0.0.1:11434/v1'],
-    ['LM Studio (:1234)', 'http://127.0.0.1:1234/v1'],
-    ['Local proxy (:4000)', 'http://127.0.0.1:4000/v1'],
+    ['Ollama', 'http://127.0.0.1:11434/v1'],
+    ['LM Studio', 'http://127.0.0.1:1234/v1'],
+    ['Local proxy', 'http://127.0.0.1:4000/v1'],
   ] as const;
+  const verifyButton = (
+    <button
+      type="button"
+      className="btn btn-secondary btn-sm"
+      disabled={(activeProvider === 'custom' ? !normalizedCustom : !activeKey.trim()) || verifying}
+      onClick={() => void verify()}
+    >
+      {verifying ? 'Checking…' : 'Verify'}
+    </button>
+  );
+  const verifyMessage = verified && (
+    <span className={`small key-verify-msg ${verified.ok ? 'success-text' : 'danger-text'}`} role="status">
+      {verified.ok && <DoneIcon size={13} />} {verified.text}
+    </span>
+  );
+  const modelField = (
+    <>
+      <input
+        id="findings-model"
+        aria-label="Model name"
+        className="input"
+        list="live-llm-models"
+        defaultValue={config.model ?? ''}
+        key={`${activeProvider ?? 'auto'}:${config.model ?? ''}`}
+        placeholder={
+          activeProvider && DEFAULT_LLM_MODELS[activeProvider]
+            ? `Leave empty for the default model: ${DEFAULT_LLM_MODELS[activeProvider]}`
+            : 'For example llama3.2 or qwen2.5-coder'
+        }
+        maxLength={100}
+        spellCheck={false}
+        onBlur={(e) => {
+          const model = e.target.value.trim() || null;
+          if (model !== config.model) void update({ model });
+        }}
+      />
+      <datalist id="live-llm-models">
+        {liveModels.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
+    </>
+  );
+  const modelActions = activeConfigured && (
+    <div className="actions">
+      <button type="button" className="btn btn-secondary btn-sm" disabled={loadingModels} onClick={() => void refreshModels()}>
+        {loadingModels ? 'Loading…' : `Refresh the list (${liveModels.length})`}
+      </button>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        disabled={testing}
+        onClick={() => {
+          setTesting(true);
+          setTestResult(null);
+          setProblem(null);
+          void testLlmConnection()
+            .then((res) => setTestResult(`The model answers: ${PROVIDER_LABELS[res.provider]} (${res.model})`))
+            .catch((error: Error) => setProblem(error.message))
+            .finally(() => setTesting(false));
+        }}
+      >
+        {testing ? 'Testing…' : 'Test the model'}
+      </button>
+      {testResult && (
+        <span className="small key-verify-msg success-text" role="status">
+          <DoneIcon size={13} /> {testResult}
+        </span>
+      )}
+    </div>
+  );
 
   return (
-    <section aria-label="AI model" className="card settings-section">
-      <div className="section">
-        <h2>AI model (BYOK)</h2>
-        <p className="small muted">
-          Writes the title and findings, splits long recordings into tasks, and checks for duplicates directly from your
-          browser using your own API key (OpenRouter, Anthropic, OpenAI, or Gemini). Keys stay local in this browser profile.
-        </p>
+    <section aria-label="AI draft" className="card settings-section">
+      <div className="field">
+        <label htmlFor="llm-provider" className="label">
+          Provider
+        </label>
+        <select
+          id="llm-provider"
+          className="select"
+          value={config.provider ?? ''}
+          onChange={(e) => void update({ provider: (e.target.value || null) as LlmProvider | null })}
+        >
+          <option value="">
+            {firstConfigured ? `Automatic: ${PROVIDER_LABELS[firstConfigured]}` : 'No provider: I write the report'}
+          </option>
+          {LLM_ORDER.map((p) => (
+            <option key={p} value={p}>
+              {PROVIDER_LABELS[p]}
+              {p === 'custom' && ' (Ollama, LM Studio)'}
+            </option>
+          ))}
+        </select>
       </div>
 
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={config.enabled}
-          onChange={(e) => void update({ enabled: e.target.checked })}
-        />
-        <span>
-          Draft the title and findings after each recording
-          <span className="small muted" style={{ display: 'block' }}>
-            Off: you write the title and findings yourself.
-          </span>
-        </span>
-      </label>
-
-      <div className="choices" role="radiogroup" aria-label="AI provider">
-        {providers.map(([value, label, detail]) => (
-          <label key={label} className="check">
-            <input
-              type="radio"
-              name="llm-provider"
-              checked={config.provider === value}
-              onChange={() => void update({ provider: value })}
-            />
-            <span>
-              {label}
-              <span className="small muted" style={{ display: 'block' }}>
-                {detail}
-              </span>
-            </span>
-          </label>
-        ))}
-      </div>
-
-      <div className="provider-keys-grid">
-        {keyInputs.map((item) => {
-          const isActive = activeProvider === item.id;
-          const keyVal = config.keys[item.id];
-          const verified = verifyByProvider[item.id];
-          return (
-            <div className="field provider-key-field" key={item.id} data-active={isActive || undefined}>
-              <label htmlFor={`key-${item.id}`} className="label">
-                {item.label}
-              </label>
-              <div className="key-input-row">
-                <input
-                  id={`key-${item.id}`}
-                  className="input"
-                  type="password"
-                  autoComplete="off"
-                  value={keyVal}
-                  placeholder={item.placeholder}
-                  onChange={(e) => {
-                    setVerifyByProvider((cur) => ({ ...cur, [item.id]: undefined }));
-                    void update({ keys: { ...config.keys, [item.id]: e.target.value } });
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={!keyVal.trim() || verifyingProvider === item.id}
-                  onClick={() => {
-                    setVerifyingProvider(item.id);
-                    setVerifyByProvider((cur) => ({ ...cur, [item.id]: undefined }));
-                    void verifyLlmApiKey(item.id, keyVal)
-                      .then((res) => setVerifyByProvider((cur) => ({ ...cur, [item.id]: { ok: true, text: res.detail } })))
-                      .catch((error: Error) => setVerifyByProvider((cur) => ({ ...cur, [item.id]: { ok: false, text: error.message } })))
-                      .finally(() => setVerifyingProvider(null));
-                  }}
-                >
-                  {verifyingProvider === item.id ? 'Checking…' : 'Verify'}
-                </button>
-              </div>
-              {verified && (
-                <span className={`small key-verify-msg ${verified.ok ? 'success-text' : 'danger-text'}`} role="status">
-                  {verified.ok && <DoneIcon size={13} />} {verified.text}
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="custom-endpoint-box" data-active={activeProvider === 'custom' || undefined}>
-        <div className="custom-endpoint-head">
-          <label htmlFor="custom-llm-url" className="label">
-            Local / Custom OpenAI-compatible Base URL
-          </label>
-          <div className="preset-chips">
-            {customPresets.map(([label, url]) => (
-              <button
-                key={label}
-                type="button"
-                className="btn btn-ghost btn-sm preset-chip"
-                onClick={() => {
-                  setVerifyByProvider((cur) => ({ ...cur, custom: undefined }));
-                  void update({ provider: 'custom', customBaseUrl: url });
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="provider-keys-grid">
+      {activeProvider && activeProvider !== 'custom' && (
+        <div className="reveal">
           <div className="field">
-            <input
-              id="custom-llm-url"
-              className="input"
-              type="url"
-              spellCheck={false}
-              value={config.customBaseUrl}
-              placeholder="http://127.0.0.1:11434/v1"
-              onChange={(e) => {
-                setVerifyByProvider((cur) => ({ ...cur, custom: undefined }));
-                void update({ customBaseUrl: e.target.value });
-              }}
-            />
-          </div>
-          <div className="field">
+            <label htmlFor="llm-key" className="label">
+              API key
+            </label>
             <div className="key-input-row">
               <input
+                id="llm-key"
+                className="input"
+                type="password"
+                autoComplete="off"
+                value={activeKey}
+                placeholder="Paste the key"
+                onChange={(e) => void update({ keys: { ...config.keys, [activeProvider]: e.target.value } })}
+              />
+              {verifyButton}
+            </div>
+            {verifyMessage}
+            <span className="small muted">
+              The key stays in this browser. Lens sends the evidence from your browser to the provider, and to no other
+              place.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {activeProvider === 'custom' && (
+        <div className="reveal">
+          <div className="field">
+            <label htmlFor="custom-llm-url" className="label">
+              Address of the model
+            </label>
+            <div className="key-input-row">
+              <input
+                id="custom-llm-url"
+                className="input"
+                type="url"
+                spellCheck={false}
+                value={config.customBaseUrl}
+                placeholder="http://127.0.0.1:11434/v1"
+                onChange={(e) => void update({ customBaseUrl: e.target.value })}
+              />
+              {verifyButton}
+            </div>
+            <div className="preset-chips">
+              {customPresets.map(([label, url]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="btn btn-ghost btn-sm preset-chip"
+                  onClick={() => void update({ provider: 'custom', customBaseUrl: url })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {verifyMessage}
+          </div>
+          <div className="provider-keys-grid">
+            <div className="field">
+              <label htmlFor="findings-model" className="label">
+                Model name
+              </label>
+              {modelField}
+            </div>
+            <div className="field">
+              <label htmlFor="key-custom" className="label">
+                API key, if the model needs one
+              </label>
+              <input
                 id="key-custom"
-                aria-label="Custom endpoint API key (optional)"
                 className="input"
                 type="password"
                 autoComplete="off"
                 value={config.keys.custom}
-                placeholder="API key (optional)"
-                onChange={(e) => {
-                  setVerifyByProvider((cur) => ({ ...cur, custom: undefined }));
-                  void update({ keys: { ...config.keys, custom: e.target.value } });
-                }}
+                onChange={(e) => void update({ keys: { ...config.keys, custom: e.target.value } })}
               />
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!normalizedCustom || verifyingProvider === 'custom'}
-                onClick={() => void verifyCustomEndpoint()}
-              >
-                {verifyingProvider === 'custom' ? 'Checking…' : 'Verify'}
-              </button>
             </div>
           </div>
+          {modelActions}
         </div>
-        {verifyByProvider.custom && (
-          <span
-            className={`small key-verify-msg ${verifyByProvider.custom.ok ? 'success-text' : 'danger-text'}`}
-            role="status"
-          >
-            {verifyByProvider.custom.ok && <DoneIcon size={13} />} {verifyByProvider.custom.text}
-          </span>
-        )}
-        <span className="small muted">
-          Works with Ollama, LM Studio, LiteLLM, or any OpenAI-compatible local proxy (e.g. for Claude Code or Codex).
-        </span>
-      </div>
+      )}
 
-      <div className="field">
-        <label htmlFor="findings-model" className="label">
-          Model {activeProvider ? `(${PROVIDER_LABELS[activeProvider]})` : '(optional)'}
-        </label>
-        <div className="inline-fields">
-          <input
-            id="findings-model"
-            className="input"
-            list="live-llm-models"
-            defaultValue={config.model ?? ''}
-            key={`${activeProvider ?? 'auto'}:${config.model ?? ''}`}
-            placeholder={
-              activeProvider && DEFAULT_LLM_MODELS[activeProvider]
-                ? `Default: ${DEFAULT_LLM_MODELS[activeProvider]}`
-                : activeProvider === 'custom'
-                  ? 'e.g. llama3.2, qwen2.5-coder, claude-sonnet-4-5'
-                  : 'Leave empty for provider default'
-            }
-            maxLength={100}
-            spellCheck={false}
-            onBlur={(e) => {
-              const model = e.target.value.trim() || null;
-              if (model !== config.model) void update({ model });
-            }}
-          />
-          {activeProvider && activeConfigured && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={loadingModels}
-              onClick={() => void refreshModels()}
-            >
-              {loadingModels ? 'Loading…' : `Refresh (${liveModels.length})`}
-            </button>
-          )}
-        </div>
-        <datalist id="live-llm-models">
-          {liveModels.map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
-      </div>
-
-      {activeProvider && activeConfigured && (
-        <div className="actions">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={testing}
-            onClick={() => {
-              setTesting(true);
-              setTestResult(null);
-              setProblem(null);
-              void testLlmConnection()
-                .then((res) => setTestResult(`Connected: ${PROVIDER_LABELS[res.provider]} (${res.model})`))
-                .catch((error: Error) => setProblem(error.message))
-                .finally(() => setTesting(false));
-            }}
-          >
-            {testing ? 'Testing…' : activeProvider === 'custom' ? 'Test local model' : 'Test API key'}
-          </button>
-          {testResult && (
-            <span className="small" role="status">
-              <DoneIcon size={14} /> {testResult}
+      {activeProvider && (
+        <label className="check">
+          <input type="checkbox" checked={config.enabled} onChange={(e) => void update({ enabled: e.target.checked })} />
+          <span>
+            Write a draft after each recording
+            <span className="small muted" style={{ display: 'block' }}>
+              Off: you write the title and the findings yourself.
             </span>
-          )}
-        </div>
+          </span>
+        </label>
       )}
 
-      {savedNotice && (
-        <p className="small muted" role="status">
-          <DoneIcon size={14} /> AI settings saved.
-        </p>
+      {activeProvider && activeProvider !== 'custom' && (
+        <details className="advanced">
+          <summary className="small muted">Advanced: model name</summary>
+          <div className="field">{modelField}</div>
+          {modelActions}
+        </details>
       )}
+
+      {savedNotice && !problem && <Saved />}
       {problem && <Problem text={problem} />}
     </section>
   );
 }
 
-/** Remote HTTP MCP configuration so Claude Code, Codex, and Cursor can read synced reviews without any local daemon. */
+/** The remote MCP endpoint, where Claude Code, Codex and Cursor read the reviews that Lens sends. */
 function CodingAgents() {
   const [config, setConfig] = useState<RemoteMcpConfig | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -1223,9 +1116,11 @@ function CodingAgents() {
 
   async function update(patch: Partial<RemoteMcpConfig>) {
     setProblem(null);
+    setSaved(false);
     setConfig((cur) => (cur ? { ...cur, ...patch } : cur));
     try {
       setConfig(await saveRemoteMcpConfig(patch));
+      setSaved(true);
       notifySettingsChanged();
     } catch (error) {
       setProblem((error as Error).message);
@@ -1255,14 +1150,6 @@ function CodingAgents() {
 
   return (
     <section aria-label="Coding agents" className="card settings-section">
-      <div className="section">
-        <h2>Coding agents (Remote HTTP MCP)</h2>
-        <p className="small muted">
-          Sync reviewed bug reports to your remote MCP endpoint so Claude Code, Codex, and Cursor can inspect steps,
-          HARs, screenshots, and Playwright tests with zero local desktop app installed.
-        </p>
-      </div>
-
       <label className="check">
         <input
           type="checkbox"
@@ -1272,23 +1159,25 @@ function CodingAgents() {
             void update({ enabled, token: enabled && !config.token ? generateRemoteMcpToken() : config.token });
           }}
         />
-        <span>Enable Remote HTTP MCP sync</span>
+        <span>
+          Sync my reviews for coding agents
+          <span className="small muted" style={{ display: 'block' }}>
+            Lens sends a review that you create to your remote MCP endpoint, where the agent reads it. A recording that
+            you did not review stays on this computer.
+          </span>
+        </span>
       </label>
 
       {config.enabled && (
         <>
           <label className="check">
-            <input
-              type="checkbox"
-              checked={config.autoSync}
-              onChange={(e) => void update({ autoSync: e.target.checked })}
-            />
-            <span>Automatically sync each new review when created</span>
+            <input type="checkbox" checked={config.autoSync} onChange={(e) => void update({ autoSync: e.target.checked })} />
+            <span>Sync each new review when I create it</span>
           </label>
 
           <div className="field">
             <label htmlFor="mcp-endpoint" className="label">
-              Remote MCP server URL
+              Address of the MCP server
             </label>
             <input
               id="mcp-endpoint"
@@ -1305,7 +1194,7 @@ function CodingAgents() {
 
           <div className="field">
             <label htmlFor="mcp-token" className="label">
-              Personal access token
+              Access token
             </label>
             <div className="inline-fields">
               <input
@@ -1317,16 +1206,12 @@ function CodingAgents() {
                 onChange={(e) => void update({ token: e.target.value })}
                 placeholder="lens_..."
               />
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => void update({ token: generateRemoteMcpToken() })}
-              >
-                Generate token
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void update({ token: generateRemoteMcpToken() })}>
+                Make a new token
               </button>
             </div>
             <span className="small muted">
-              Your extension and your coding agents share this token so only you can read your synced reviews.
+              Lens and your coding agents use the same token. Only a person with the token can read your reviews.
             </span>
           </div>
 
@@ -1337,11 +1222,11 @@ function CodingAgents() {
                 {claudeCmd}
               </pre>
               <div className="actions">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copy('Claude Code command', claudeCmd)}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copy('the Claude Code command', claudeCmd)}>
                   Copy Claude Code command
                 </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copy('MCP JSON', mcpJson)}>
-                  Copy MCP JSON (Cursor / Codex)
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copy('the MCP JSON', mcpJson)}>
+                  Copy MCP JSON (Cursor, Codex)
                 </button>
                 {copied && (
                   <span className="small muted" role="status">
@@ -1353,6 +1238,7 @@ function CodingAgents() {
           )}
         </>
       )}
+      {saved && !problem && <Saved />}
       {problem && <Problem text={problem} />}
     </section>
   );
@@ -1368,8 +1254,8 @@ function IncognitoNote() {
   return (
     <div className="section-row">
       <p className="small muted">
-        To use Lens in Chrome Incognito windows, turn on <strong>Allow in Incognito</strong> in Chrome&apos;s
-        extension details.
+        To use Lens in Incognito windows, turn on <strong>Allow in Incognito</strong> in the extension details of
+        Chrome.
       </p>
       <button
         type="button"
