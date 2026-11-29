@@ -20,8 +20,12 @@ Make them again: `cd extension && pnpm build && node test/store-shots.mjs <folde
 - Homepage: https://lens.sirv.studio
 - Support: https://lens.sirv.studio/support, lens@sirv.studio
 - Privacy policy: https://lens.sirv.studio/privacy
+- Promo video (Chrome): https://www.youtube.com/watch?v=-Aw5SJIS2vg
 
 ## Description
+
+No lists of product names in this text. On 2026-11-29 the Chrome Web Store rejected a draft at once for
+"excessive keywords" (reference Yellow Argon): the sentence that named six AI providers.
 
 Lens turns "this looks broken" into a task that a developer or a coding agent can reproduce.
 
@@ -35,8 +39,8 @@ Open the Lens side panel on the site you test, press Record and talk. Lens keeps
 
 Runs completely in your browser
 - No companion app and no account. Install the extension and press Record.
-- A speech model in the browser writes down your voice. It downloads once (about 650 MB; smaller models are in Settings). You can use your own Groq or OpenAI key instead.
-- The AI model is yours: OpenRouter, Anthropic, OpenAI, Gemini, or a local one such as Ollama or LM Studio.
+- A speech model in the browser writes down your voice. It downloads once (about 650 MB; smaller models are in Settings). You can use a cloud speech service with your own key instead.
+- The AI model is yours: connect your own API key, or a local model that runs on your computer.
 
 Private by default
 - Lens reads a site only after you allow it, one site at a time.
