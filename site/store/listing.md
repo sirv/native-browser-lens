@@ -3,6 +3,13 @@
 Packages: `cd extension && LENS_STORE=1 pnpm zip && LENS_STORE=1 pnpm zip:firefox`
 (`.output/sirv-lens-extension-<v>-chrome.zip`, `-firefox.zip`, `-sources.zip`). Images: this folder.
 
+## Screenshots
+
+`1-record.png` to `5-private.png` (1280x800) show one real recording on
+with-bugs.practicesoftwaretesting.com, the public practice shop of Testsmith. The words come from
+the in-browser speech model and the title from Claude Haiku through `scripts/lens-local-proxy.mjs`.
+Make them again: `cd extension && pnpm build && node test/store-shots.mjs <folder> && node test/store-frames.mjs <folder>`.
+
 ## Name and summary
 
 - Name: Sirv Lens
