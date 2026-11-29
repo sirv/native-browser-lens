@@ -81,3 +81,9 @@ reviewed title and summary. Jira Cloud opens its create form with the summary on
 For Basecamp, save a to-do list or new-to-do URL once: **Open Basecamp draft** fills the title and
 Notes in your signed-in browser and adds the selected files, and you post the to-do. For VibeQ,
 sign in under Settings. Use Clipboard for another tracker, or the evidence ZIP.
+
+## License
+
+[Apache License 2.0](LICENSE). Copyright 2026 Sirv LTD. See [NOTICE](NOTICE): the license gives no right
+to the names "Sirv" and "Sirv Lens" for a changed version. The fonts on the website have their own
+license (`site/public/assets/LICENSE.txt`), and the speech models that Lens downloads keep theirs.

@@ -2,6 +2,7 @@
   "name": "sirv-lens-extension",
   "version": "0.13.10",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Sirv Lens browser extension",
   "type": "module",
   "scripts": {
