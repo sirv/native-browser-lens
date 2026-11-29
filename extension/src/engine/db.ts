@@ -17,6 +17,7 @@ import type { Shape } from '@/protocol/Shape';
 import type { StorageUsage } from '@/protocol/StorageUsage';
 import type { VoiceNote } from '@/protocol/VoiceNote';
 import type { VoiceSegment } from '@/protocol/VoiceSegment';
+import { failedRequests } from '@/steps';
 import { badRequest, conflict, notFound } from './errors';
 import {
   MAX_NOTES_BYTES,
@@ -55,6 +56,8 @@ export interface StoredBlobMeta {
 export interface StoredCapture extends Capture {
   /** WebM blobs referenced by video events so blob GC retains them. */
   videos?: BlobRef[];
+  /** Requests that failed in its evidence, counted when it was saved; absent on older captures. */
+  failed?: number;
 }
 
 export interface StoredReview extends Review {
@@ -453,6 +456,7 @@ export async function listObservations(): Promise<ObservationSummary[]> {
         kind: hasSession ? 'session' : 'moment',
         durationMs,
         voiceCount: voicesByObs.get(obs.id) ?? 0,
+        failedCount: obsCaptures.every((c) => c.failed !== undefined) ? obsCaptures.reduce((sum, c) => sum + c.failed!, 0) : null,
         status,
         thumbnail: newestCapture?.screenshot ?? null,
         headline: headlineOf(obs.notes),
@@ -545,6 +549,7 @@ export async function createCapture(input: NewCapture): Promise<Capture> {
     edits: defaultEdits(),
     shots: input.shots.slice(0, 60),
     videos,
+    failed: failedRequests(input.evidence.events),
   };
   await reqPromise(tx.objectStore('captures').put(capture));
   await txDone(tx);

@@ -112,6 +112,7 @@ describe('engine/db', () => {
     expect(list).toHaveLength(1);
     expect(list[0]!.kind).toBe('session');
     expect(list[0]!.captureCount).toBe(1);
+    expect(list[0]!.failedCount).toBe(0);
   });
 
   it('splits observations by findings and splits into tasks with trimmed edits', async () => {

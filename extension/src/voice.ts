@@ -6,6 +6,29 @@ export interface Recording {
   startedAt: number;
   stop(): Promise<Blob>;
   cancel(): void;
+  /** How loud the microphone is now, 0 to 1. */
+  level(): number;
+}
+
+/** The loudness of a live microphone, 0 to 1: the peak of the last moment. */
+export function levelMeter(stream: MediaStream): { level(): number; close(): void } {
+  const context = new AudioContext();
+  const analyser = context.createAnalyser();
+  // About a sixth of a second: a reader that asks a few times a second misses little between two questions.
+  analyser.fftSize = 8192;
+  context.createMediaStreamSource(stream).connect(analyser);
+  const samples = new Float32Array(analyser.fftSize);
+  return {
+    level() {
+      // A page that nobody clicked starts its audio suspended: the level then reads zero.
+      if (context.state === 'suspended') void context.resume().catch(() => {});
+      analyser.getFloatTimeDomainData(samples);
+      let peak = 0;
+      for (const s of samples) peak = Math.max(peak, Math.abs(s));
+      return Math.min(1, peak);
+    },
+    close: () => void context.close().catch(() => {}),
+  };
 }
 
 /** The microphone is refused here: a side panel cannot ask, so a tab must ask once. */
@@ -33,7 +56,9 @@ export async function record(onData?: (parts: Blob[], type: string, startedAt: n
     chunks.push(event.data);
     if (startedAt) onData?.(chunks.slice(), recorder.mimeType, startedAt);
   };
-  const release = () => stream.getTracks().forEach((track) => track.stop());
+  // The meter starts with the first question about the level: a recording nobody watches has none.
+  let meter: ReturnType<typeof levelMeter> | null = null;
+  const release = () => (meter?.close(), stream.getTracks().forEach((track) => track.stop()));
   // The clock starts with the first sample, not the call: speech then lines up with the replay.
   try {
     await new Promise((started, fail) => {
@@ -48,6 +73,7 @@ export async function record(onData?: (parts: Blob[], type: string, startedAt: n
   startedAt = Date.now();
   return {
     startedAt,
+    level: () => (recorder.state === 'recording' ? (meter ??= levelMeter(stream)).level() : 0),
     cancel: () => (recorder.state !== 'inactive' && recorder.stop(), release()),
     stop: () =>
       new Promise<Blob>((done, fail) => {

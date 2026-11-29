@@ -1,13 +1,79 @@
 import { useEffect, useRef, useState } from 'react';
 import { addVoiceNote as persistVoiceNote } from '@/engine/db';
 import type { LensClient } from '@/lens-client';
-import { NO_ANSWER, send, type CaptureResult, type RecordedVideoRef, type SessionStart, type TabStatus } from '@/messages';
-import { MicIcon, StopIcon } from '@/ui/icons';
+import { NO_ANSWER, send, type CaptureResult, type RecordedVideoRef, type SessionLive, type SessionStart, type TabStatus } from '@/messages';
+import { AlertIcon, FlagIcon, MicIcon, StopIcon } from '@/ui/icons';
 import { recordTabVideo, VideoCancelled, type RecordedVideo, type VideoRecording } from '@/video';
 import { MicrophoneBlocked, record, toWav, type Recording } from '@/voice';
 import { purge, spool, spooled, unspool } from '@/voice-spool';
 import type { SpeechStatus } from '@/protocol/SpeechStatus';
-import { ModelNotice } from './Voice';
+
+export function hostOf(url: string | null | undefined) {
+  try {
+    return url ? new URL(url).host : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Chromium serves site icons to extensions; Firefox does not, so it gets the host's initial. */
+export function SiteIcon({ origin }: { origin: string }) {
+  const [failed, setFailed] = useState(!browser.runtime.getURL('/').startsWith('chrome-extension://'));
+  if (failed) return <span className="site-icon site-initial">{(hostOf(origin) ?? '?')[0]?.toUpperCase()}</span>;
+  const src = browser.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(origin)}&size=32` as '/');
+  return <img className="site-icon" src={src} alt="" onError={() => setFailed(true)} />;
+}
+
+/** What Lens reads on a site, by how it collects there. */
+const READS = {
+  deep: 'Lens reads the network, the console and errors.',
+  limited: 'Lens reads network metadata only: this browser has no debugger.',
+  screenshotOnly: 'Screenshots only: the browser refused the debugger.',
+} as const;
+
+/** How many microphone levels the recording card shows, newest at the right. */
+const BARS = 40;
+
+/**
+ * The speech model in one line under "Record my voice". A recording starts without the model:
+ * Lens keeps the voice and writes its words after the download.
+ */
+function SpeechLine({ client, speech, onChange }: { client: LensClient; speech: SpeechStatus; onChange: (next: SpeechStatus) => void }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const model = speech.model;
+  if (model.state === 'ready') return null;
+  const mb = (bytes: number) => Math.round(Number(bytes) / 1e6);
+  const failed = (error: Error) => setProblem(error.message);
+  const install = () => (setProblem(null), void client.request({ method: 'installSpeech' }).then(onChange, failed));
+  const cancel = () => (setProblem(null), void client.request({ method: 'cancelSpeechDownload' }).then(onChange, failed));
+  return (
+    <p className="small muted record-sub" aria-label="Speech model" role="group">
+      {model.state === 'downloading' ? (
+        <>
+          <span className="record-progress" aria-hidden="true">
+            <span style={{ width: `${(Number(model.received) / Math.max(1, Number(model.total))) * 100}%` }} />
+          </span>
+          <span className="num">
+            {mb(model.received)} of {mb(model.total)} MB
+          </span>{' '}
+          <button type="button" className="link" onClick={cancel}>
+            Cancel download
+          </button>
+        </>
+      ) : (
+        <>
+          {model.state === 'failed'
+            ? `The speech model did not download: ${model.reason}.`
+            : `Words need the speech model, one ${mb(speech.downloadBytes)} MB download.`}{' '}
+          <button type="button" className="link" onClick={install}>
+            {model.state === 'failed' ? 'Try again' : 'Download'}
+          </button>
+        </>
+      )}
+      {problem && <span className="danger-text"> {problem}</span>}
+    </p>
+  );
+}
 
 type Kept = { wav: Blob; startedAt: number; tab: number; session: number };
 
@@ -104,19 +170,33 @@ export function useStored<T>(key: string, initial: T): [T, (value: T) => void] {
 }
 
 /**
- * Record mode: Record starts a session in this tab (and the microphone, when chosen); Stop saves
- * everything since as one recording and opens it for review; Cancel ends it and saves nothing.
+ * The card of this site. Record starts a session in this tab (and the microphone, when chosen); Stop
+ * saves everything since as one recording and opens it; Cancel ends it and saves nothing. A running
+ * recording takes the whole card.
  */
 export function RecordControls({
   client,
   tabId,
   site,
+  compact,
+  problem,
   onProblem,
+  onAllow,
+  onPause,
+  onRefresh,
 }: {
   client: LensClient;
   tabId: number | null;
   site: TabStatus | null;
+  /** One line: the list or a recording below has the room. */
+  compact: boolean;
+  problem: string | null;
   onProblem: (message: string | null) => void;
+  /** Asks the browser for this site, as the first await of a click. The new status, or null when refused. */
+  onAllow: () => Promise<TabStatus | null>;
+  /** Pauses or resumes Lens on all sites. */
+  onPause: () => void;
+  onRefresh: () => void;
 }) {
   const [voice, setVoice] = useStored('lens.voice', true);
   /** Also film the tab via getDisplayMedia, for canvas, WebGL and video that the DOM recording replays blank. */
@@ -142,13 +222,10 @@ export function RecordControls({
   const [failedStop, setFailedStop] = useState<number | null>(null);
   /** Cancel asks once more before the recording goes: there is no way back. */
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  // A confirmation belongs to one recording in one tab, and to this moment: a click much later starts over.
+  /** The one-line card shows its options on demand. */
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  // A confirmation belongs to one recording in one tab.
   useEffect(() => setConfirmDiscard(false), [tabId, running]);
-  useEffect(() => {
-    if (!confirmDiscard) return;
-    const timer = setTimeout(() => setConfirmDiscard(false), 5000);
-    return () => clearTimeout(timer);
-  }, [confirmDiscard]);
   // With the voice on, the speech model must be there to write it down: offer it here, once.
   const [speech, setSpeech] = useState<SpeechStatus | null>(null);
   const downloading = speech?.model.state === 'downloading';
@@ -173,6 +250,30 @@ export function RecordControls({
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
   }, [running]);
+
+  /** What the running recording holds so far, and the last microphone levels: asked a few times a second. */
+  const [live, setLive] = useState<SessionLive | null>(null);
+  const [levels, setLevels] = useState<number[]>([]);
+  useEffect(() => {
+    setLive(null);
+    setLevels([]);
+    if (running === null || tabId === null) return;
+    let alive = true;
+    const ask = async () => {
+      const found = (await send<SessionLive | null>({ kind: 'sessionLive', tabId }).catch(() => null)) ?? null;
+      if (!alive) return;
+      setLive(found);
+      // Firefox records the voice in this panel; Chrome in the background, which gives its level.
+      const level = microphoneTab.current === tabId && microphone.current ? microphone.current.level() : (found?.level ?? null);
+      setLevels((old) => (level === null ? [] : [...old, level].slice(-BARS)));
+    };
+    void ask();
+    const timer = setInterval(() => void ask(), 250);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [running, tabId]);
 
   // Firefox: if the session stopped externally (e.g. Alt+Shift+R shortcut) while the sidebar held the mic,
   // release the microphone so the browser mic indicator does not stay stuck on.
@@ -217,6 +318,40 @@ export function RecordControls({
         setNotice(null);
       }
       await begin(film);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** A new site: the browser asks for it in this click, then the recording starts. */
+  async function allowAndStart() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      // The first await of the click: the browser asks for a site only during the person's gesture.
+      const status = await onAllow();
+      if (!status) return;
+      if (!status.mode) return onProblem('Lens does not read this site yet. Try again.');
+      // The page was open before the grant and has no recorder: the card now says to reload it.
+      if (status.recorder === false) return;
+      // The screen-share picker needs a click of its own.
+      if (videoMode) return setNotice('Lens can read this site now. Press Record to start with the tab video.');
+      await begin(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** The last ten minutes of this tab as a capture; the list then opens it. */
+  async function saveMoment() {
+    if (busy || tabId === null) return;
+    setBusy(true);
+    onProblem(null);
+    try {
+      const saved = (await send<CaptureResult>({ kind: 'captureMoment', tabId })) ?? NO_ANSWER;
+      if (!saved.ok) onProblem(`The last 10 minutes were not saved: ${saved.error}`);
+    } catch (error) {
+      onProblem(`The last 10 minutes were not saved: ${(error as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -387,7 +522,6 @@ export function RecordControls({
   /** Cancel: the recording and its voice go unsaved, and the tab collects on as before Record. */
   async function discard() {
     if (tabId === null || running === null) return;
-    if (!confirmDiscard) return setConfirmDiscard(true);
     setBusy(true);
     try {
       // The voice goes only once the background confirms: else Stop again can still save it.
@@ -414,56 +548,188 @@ export function RecordControls({
     }
   }
 
+  const alert = problem && (
+    <div role="alert" className="notice">
+      <AlertIcon />
+      <span>{problem}</span>
+    </div>
+  );
+  const host = hostOf(site?.origin);
+
   if (running !== null) {
+    const filmed = videoTab.current === tabId || keptVideo.current?.tab === tabId;
+    const spoken = Boolean(microphone.current || keptVoice.current || site?.voice);
+    const bars = Array.from({ length: BARS }, (_, i) => levels[levels.length - BARS + i] ?? 0);
+    const steps = live?.steps ?? 0;
+    const failed = live?.failed ?? 0;
     return (
-      <div className="record-live">
-        <span className="rec-dot" aria-hidden="true" />
-        <span className="record-time num">{clock(now - running)}</span>
+      <>
+      <section className="card site live" aria-label="Recording">
+        <div className="live-head">
+          <span className="rec-dot" aria-hidden="true" />
+          <span className="live-timer num" role="timer" aria-label="Recording time">
+            {clock(now - running)}
+          </span>
+          {site?.origin && (
+            <span className="small muted live-site">
+              <SiteIcon key={site.origin} origin={site.origin} />
+              <span>{host}</span>
+            </span>
+          )}
+        </div>
         {/* The status is what is recorded, not the clock: a ticking live region reads out every second. */}
-        <span className="small muted record-what" role="status" aria-label="Recording">
-          {microphone.current || keptVoice.current || site?.voice ? 'Screen, steps and your voice' : 'Screen and steps'}
-          {(videoTab.current === tabId || keptVideo.current?.tab === tabId) && ' · video'}
+        <span className="sr-only" role="status" aria-label="Recording">
+          {spoken ? 'Screen, steps and your voice' : 'Screen and steps'}
+          {filmed && ' · video'}
         </span>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm record-mark"
-          title={`Drop a marker (${shortcutText('M')})`}
-          onClick={() => void mark()}
-        >
-          {marked ? 'Marked ✓' : 'Mark'}
-        </button>
-        <span className="record-end">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            title="End the recording without saving it"
-            onClick={() => void discard()}
-            disabled={busy}
-          >
-            {confirmDiscard ? 'Discard it for good' : 'Cancel'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-danger"
-            title={`Stop and save (${shortcutText('R')})`}
-            onClick={() => void stop()}
-            disabled={busy}
-          >
-            <StopIcon />
-            {busy ? 'Saving…' : failedStop === running ? 'Stop again' : 'Stop'}
-          </button>
-        </span>
+        {levels.length > 0 && (
+          <div className="live-level" role="status" aria-label="Microphone">
+            <MicIcon size={14} />
+            <span className="live-bars" aria-hidden="true">
+              {bars.map((level, i) => (
+                <i key={i} style={{ transform: `scaleY(${Math.max(0.12, Math.min(1, Math.sqrt(level)))})` }} />
+              ))}
+            </span>
+            <span className="small">{Math.max(...levels) > 0.02 ? 'Lens hears you' : 'No sound yet'}</span>
+          </div>
+        )}
+        <dl className="live-seen small">
+          <div>
+            <dt className="muted">Last step</dt>
+            <dd title={live?.lastStep ?? undefined}>{live?.lastStep ?? 'Nothing yet. Use the site as usual.'}</dd>
+          </div>
+          <div>
+            <dt className="muted">So far</dt>
+            <dd className="num">
+              {steps} {steps === 1 ? 'step' : 'steps'} ·{' '}
+              <span className={failed ? 'fail' : undefined}>
+                {failed === 0 ? 'no failed requests' : `${failed} failed ${failed === 1 ? 'request' : 'requests'}`}
+              </span>
+            </dd>
+          </div>
+          {filmed && (
+            <div>
+              <dt className="muted">Video</dt>
+              <dd>Keep this panel open.</dd>
+            </div>
+          )}
+        </dl>
+        {confirmDiscard ? (
+          <div className="live-actions" data-confirm>
+            <button type="button" className="btn btn-secondary btn-lg" autoFocus onClick={() => setConfirmDiscard(false)}>
+              Keep recording
+            </button>
+            <button type="button" className="btn btn-danger btn-lg" onClick={() => void discard()} disabled={busy}>
+              Discard it for good
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="live-actions">
+              <button
+                type="button"
+                className="btn btn-secondary btn-lg live-mark"
+                title={`Drop a marker (${shortcutText('M')})`}
+                onClick={() => void mark()}
+              >
+                <FlagIcon />
+                {marked ? 'Marked' : 'Mark'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger btn-lg"
+                title={`Stop and open the recording (${shortcutText('R')})`}
+                onClick={() => void stop()}
+                disabled={busy}
+              >
+                <StopIcon />
+                {busy ? 'Saving…' : failedStop === running ? 'Stop again' : 'Stop and open'}
+              </button>
+            </div>
+            <button
+              type="button"
+              className="link small muted live-cancel"
+              title="End the recording without saving it"
+              onClick={() => setConfirmDiscard(true)}
+              disabled={busy}
+            >
+              Cancel the recording
+            </button>
+          </>
+        )}
         {notice && (
-          <span className="small muted record-notice" role="note">
+          <span className="small muted" role="note">
             {notice}
           </span>
         )}
-      </div>
+        {alert}
+      </section>
+      <p className="small muted live-tip">
+        {spoken
+          ? 'Say what you see: what is wrong, and what you expected. Lens writes your words beside the steps.'
+          : 'Use the site as usual. Press Mark at the moment that something goes wrong.'}
+      </p>
+      </>
     );
   }
-  return (
-    <div className="record-start">
-      {site?.recorder === false && tabId !== null && (
+
+  if (!site?.origin) {
+    return (
+      <section className="card site" aria-label="This site">
+        <p className="small muted">Open a web page (http or https) to record it.</p>
+        {alert}
+      </section>
+    );
+  }
+
+  const collecting = site.mode !== null;
+  const options = (
+    <div className="record-options">
+      <label className="check">
+        <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} />
+        <span>
+          <MicIcon size={14} /> Record my voice
+        </span>
+      </label>
+      {voice && speech && <SpeechLine client={client} speech={speech} onChange={setSpeech} />}
+      <label className="check">
+        <input type="checkbox" checked={videoMode} onChange={(e) => setVideoMode(e.target.checked)} />
+        <span>
+          Record tab video <span className="muted">for canvas, WebGL and video. Keep this panel open.</span>
+        </span>
+      </label>
+      {!videoMode && site.hasHeavyMedia && (
+        <p className="small muted record-sub" role="note">
+          This page shows a canvas or a video. Turn on Record tab video to record its pixels.
+        </p>
+      )}
+    </div>
+  );
+  const recordButton = (large: boolean) => (
+    <button
+      type="button"
+      className={`btn btn-primary record-go${large ? ' btn-lg btn-block' : ''}`}
+      onClick={() => void (collecting ? start() : allowAndStart())}
+      disabled={busy}
+      title={collecting ? `Record (${shortcutText('R')})` : undefined}
+    >
+      <span className="rec-dot rec-dot-still" aria-hidden="true" />
+      {collecting ? 'Record' : 'Record this site'}
+      {large && collecting && <Keys letter="R" />}
+    </button>
+  );
+  const links = collecting ? (
+    <button type="button" className="link small" onClick={() => void saveMoment()} disabled={busy}>
+      Missed the moment? Save the last 10 minutes
+    </button>
+  ) : (
+    <button type="button" className="link small" onClick={() => void onAllow()} disabled={busy}>
+      Read this site without a recording
+    </button>
+  );
+  const below = (
+    <>
+      {site.recorder === false && tabId !== null && (
         <div role="note" className="notice" data-tone="warning">
           <span>
             Reload this page to record it: it was open before Lens could read this site, so the browser keeps the
@@ -474,44 +740,116 @@ export function RecordControls({
           </span>
         </div>
       )}
-      <label className="check">
-        <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} />
-        <span>
-          <MicIcon size={14} /> Record my voice
-        </span>
-      </label>
-      {voice && speech && speech.model.state !== 'ready' && (
-        <ModelNotice
-          speech={speech}
-          onInstall={() => client.request({ method: 'installSpeech' }).then(setSpeech)}
-          onCancel={() => client.request({ method: 'cancelSpeechDownload' }).then(setSpeech)}
-        />
+      {site.debuggerDeclined && tabId !== null && (
+        <button
+          type="button"
+          className="btn btn-secondary btn-block"
+          onClick={() => void send({ kind: 'resumeDebugger', tabId }).then(onRefresh)}
+        >
+          Reconnect debugger
+        </button>
       )}
-      <label className="check">
-        <input type="checkbox" checked={videoMode} onChange={(e) => setVideoMode(e.target.checked)} />
-        <span>
-          Video mode
-          <span className="small muted" style={{ display: 'block' }}>
-            Record tab video for canvas, WebGL and video (keep panel open)
+      {notice && (
+        <span className="small muted" role="note">
+          {notice}
+        </span>
+      )}
+      {alert}
+    </>
+  );
+  const asks = !collecting && !site.permitted && (
+    <p className="small muted">The browser asks one time if Lens can read {host}. Then the recording starts.</p>
+  );
+
+  if (site.paused) {
+    return (
+      <section className="card site" aria-label="This site">
+        <div className="site-row">
+          <SiteIcon key={site.origin} origin={site.origin} />
+          <div className="site-text">
+            <span className="site-host" title={site.origin}>
+              {host}
+            </span>
+            <span className="small muted">Lens is paused and reads no site.</span>
+          </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onPause}>
+            Resume
+          </button>
+        </div>
+        {alert}
+      </section>
+    );
+  }
+
+  if (compact) {
+    return (
+      <section className="card site" aria-label="This site">
+        <div className="site-row">
+          <SiteIcon key={site.origin} origin={site.origin} />
+          <div className="site-text">
+            <span className="site-host" title={site.origin}>
+              {host}
+            </span>
+            <span className="small muted">
+              Voice {voice ? 'on' : 'off'} · video {videoMode ? 'on' : 'off'}{' '}
+              <button
+                type="button"
+                className="link"
+                aria-expanded={optionsOpen}
+                aria-controls="record-options"
+                aria-label={optionsOpen ? 'Close the recording options' : 'Change the recording options'}
+                onClick={() => setOptionsOpen(!optionsOpen)}
+              >
+                {optionsOpen ? 'Close' : 'Change'}
+              </button>
+            </span>
+          </div>
+          {recordButton(false)}
+        </div>
+        {asks}
+        {optionsOpen && (
+          <div id="record-options" className="record-more">
+            {options}
+            {links}
+            {collecting && (
+              <button type="button" className="link small" onClick={onPause}>
+                Pause Lens on all sites
+              </button>
+            )}
+          </div>
+        )}
+        {below}
+      </section>
+    );
+  }
+
+  return (
+    <section className="card site" aria-label="This site">
+      <div className="site-row">
+        <SiteIcon key={site.origin} origin={site.origin} />
+        <div className="site-text">
+          <span className="site-host" title={site.origin}>
+            {host}
           </span>
-        </span>
-      </label>
-      {!videoMode && site?.hasHeavyMedia && (
-        <p className="small muted record-hint" role="note">
-          Canvas or video detected on this page — turn on Video mode to capture pixels.
-        </p>
-      )}
-      <button
-        type="button"
-        className="btn btn-primary btn-lg btn-block record-go"
-        onClick={() => void start()}
-        disabled={!site?.mode || busy}
-        title={`Record (${shortcutText('R')})`}
-      >
-        <span className="rec-dot rec-dot-still" aria-hidden="true" />
-        Record
-        <Keys letter="R" />
-      </button>
-    </div>
+          <span className="small muted">
+            {site.debuggerDeclined
+              ? 'Debugging cancelled: the network and the console are paused.'
+              : site.mode
+                ? READS[site.mode]
+                : 'Lens does not read this site yet.'}
+          </span>
+        </div>
+        {collecting && (
+          <button type="button" className="btn btn-ghost btn-sm" title="Lens stops reading all sites until you resume it" onClick={onPause}>
+            Pause
+          </button>
+        )}
+      </div>
+      {recordButton(true)}
+      {asks}
+      {options}
+      {links}
+      {below}
+    </section>
   );
 }

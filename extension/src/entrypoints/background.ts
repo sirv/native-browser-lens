@@ -15,9 +15,11 @@ import {
   type OffscreenReply,
   type OffscreenRequest,
   type RecordedVideoRef,
+  type SessionLive,
   type SessionStart,
   type TabStatus,
 } from '@/messages';
+import { describeAction, failedRequests } from '@/steps';
 import type { Project } from '@/protocol/Project';
 import type { JsonValue } from '@/protocol/serde_json/JsonValue';
 import type { CoverageGap } from '@/protocol/CoverageGap';
@@ -534,6 +536,28 @@ export default defineBackground(() => {
     };
   }
 
+  /** What the tab's running recording holds so far, for the side panel; null when none runs. */
+  async function sessionLive(tabId: number): Promise<SessionLive | null> {
+    const from = sessions.get(tabId);
+    if (from === undefined) return null;
+    const done = actions.snapshot(tabId, from).filter((a) => a.kind !== 'scroll');
+    const last = done.at(-1);
+    let level: number | null = null;
+    // Straight to the offscreen page: a question about the level never opens that page.
+    if (voiced.has(tabId) && !ending.has(tabId)) {
+      const heard = (await browser.runtime
+        .sendMessage({ target: 'offscreen', kind: 'mic-level' } satisfies OffscreenRequest)
+        .catch(() => undefined)) as OffscreenReply | undefined;
+      if (heard?.ok) level = heard.level ?? null;
+    }
+    return {
+      steps: done.length,
+      failed: failedRequests(buffer.snapshot(tabId, from)?.events ?? []),
+      lastStep: last ? describeAction(last, urls.get(tabId) ?? '') : null,
+      level,
+    };
+  }
+
   /** Whether the tab's recorder answers. A page still loading gets the benefit of the doubt. */
   async function recorderRuns(tabId: number): Promise<boolean> {
     const tab = await browser.tabs.get(tabId).catch(() => null);
@@ -1031,7 +1055,7 @@ export default defineBackground(() => {
       return true;
     }
     // Broadcasts of other pages (a review's 'annotated') are not for this script.
-    if (!['discardSession', 'tabStatus', 'lensReachable', 'projectsChanged', 'dropMarker', 'resumeDebugger'].includes(message.kind)) return;
+    if (!['discardSession', 'tabStatus', 'lensReachable', 'projectsChanged', 'dropMarker', 'resumeDebugger', 'sessionLive', 'captureMoment'].includes(message.kind)) return;
     const work = ready.then((): Promise<unknown> =>
       message.kind === 'dropMarker'
         ? Promise.resolve(dropMarker(message.tabId, message.label))
@@ -1039,6 +1063,12 @@ export default defineBackground(() => {
           ? discardSession(message.tabId)
           : message.kind === 'tabStatus'
             ? status(message.tabId)
+            : message.kind === 'sessionLive'
+              ? sessionLive(message.tabId)
+              : message.kind === 'captureMoment'
+                ? buffer.mode(message.tabId) === undefined
+                  ? Promise.resolve({ ok: false, error: 'Lens does not collect on this site yet.' })
+                  : capture(message.tabId, null)
             : message.kind === 'resumeDebugger'
               ? resumeDebugger(message.tabId)
               : message.kind === 'lensReachable'

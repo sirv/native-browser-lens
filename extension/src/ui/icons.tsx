@@ -89,3 +89,8 @@ export function LensMark() {
     </svg>
   );
 }
+
+// Side panel and microphone page.
+import { Flag02Icon, MicOff01Icon } from '@hugeicons/core-free-icons';
+export const FlagIcon = make(Flag02Icon);
+export const MicOffIcon = make(MicOff01Icon);
