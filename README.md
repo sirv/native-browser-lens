@@ -11,8 +11,8 @@ browser extension and nothing else: there is no desktop app and no account. See
 - Firefox: [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/sirv-lens/)
 - The same packages, with SHA-256 sums: [GitHub Releases](https://github.com/sirv/native-browser-lens/releases/latest)
 
-Open the Lens side panel on the site you test, choose "Collect evidence on this site", then press
-Record.
+Open the Lens side panel on the site you test and press "Record this site". The browser asks one
+time if Lens can read the site, then the recording starts.
 
 ## Develop
 
@@ -54,7 +54,7 @@ needs `pnpm install` in `extension/` first.
 
 Coding agents read the reviews a person synced, reproduce them and prove the fix.
 
-- **Remote MCP.** In Lens, Settings > Coding agents (Remote HTTP MCP) gives one command that
+- **Remote MCP.** In Lens, Settings > Coding agents gives one command that
   connects Claude Code, Codex or Cursor to `https://lens.sirv.studio/mcp` with a personal token.
   "Hand off to a coding agent" on a review syncs that review.
 

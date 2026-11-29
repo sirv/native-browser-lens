@@ -45,7 +45,7 @@ Open the Lens side panel on the site you test, press Record and talk. Lens keeps
 - Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP and, when you recorded one, the tab video. You post the to-do when ready.
 - Send a share link: anybody opens the replay with your voice, the steps and the failed requests in a browser, with nothing to install. The link works for 30 days, or until you stop it.
 - Save the evidence as a ZIP: the report, a Playwright test that repeats your steps, the network log (HAR), the screenshots and the replay.
-- Video mode also records the tab as a video (WebM), for pages with canvas, WebGL or video. It goes into the evidence ZIP.
+- "Record tab video" also records the tab as a video (WebM), for pages with canvas, WebGL or video. It goes into the evidence ZIP.
 - Coding agents read reviewed recordings over MCP (optional).
 
 Runs completely in your browser
@@ -85,9 +85,9 @@ Data usage (handled in the user's browser, sent only where the user files or sha
 
 ## Firefox: notes for reviewers
 
-The extension needs no companion app since 0.13. To test: load the add-on, open its sidebar on any http(s) site, choose "Collect evidence on this site", then Record and Stop. The recording opens for review.
+The extension needs no companion app since 0.13. To test: load the add-on, open its sidebar on any http(s) site, press "Record this site", allow the site, then press "Stop and open". The recording opens for review.
 
-Source: the package is built with WXT (Vite) from the attached source archive; see BUILD.md in it (`pnpm install --frozen-lockfile && pnpm zip:firefox`). The `<all_urls>` optional permission is requested only because Firefox allows tab screenshots (tabs.captureVisibleTab) only with it; Lens still records only the sites the user adds. Basecamp draft sharing requests optional Firefox data permissions for the selected review content and URLs, recorded interactions in attachments, and microphone audio when included. "Create share link" on a review requests the optional data permissions for website content, website activity and browsing activity, and for personally identifying information when the review has a recorded voice and the person leaves "Include the sound of my voice" on. It reads the pictures, fonts and style sheets that the recording names from their sites again, then uploads the review with them and the voice to lens.sirv.studio, encrypted in the browser (AES-256-GCM; the key is only in the link, after the #). The page that opens a link is built from `extension/src/viewer` by `node site/deploy.mjs`; it is not part of the add-on. The replay of a recording (replay.html) loads the pictures, fonts and style sheets of the recorded page from their sites, as a visit to the page does, and sends no recorded data; "Show images from the site" under the replay turns that off.
+Source: the package is built with WXT (Vite) from the attached source archive; see BUILD.md in it (`pnpm install --frozen-lockfile && pnpm zip:firefox`). The `<all_urls>` optional permission is requested only because Firefox allows tab screenshots (tabs.captureVisibleTab) only with it; Lens still records only the sites the user adds. Basecamp draft sharing requests optional Firefox data permissions for the selected review content and URLs, recorded interactions in attachments, and microphone audio when included. "Create share link" on a review requests the optional data permissions for website content, website activity and browsing activity, and for personally identifying information when the review has a recorded voice and the person leaves "Include the sound of my voice" on. It reads the pictures, fonts and style sheets that the recording names from their sites again, then uploads the review with them and the voice to lens.sirv.studio, encrypted in the browser (AES-256-GCM; the key is only in the link, after the #). The page that opens a link is built from `extension/src/viewer` by `node site/deploy.mjs`; it is not part of the add-on. The replay of a recording (replay.html) loads the pictures, fonts and style sheets of the recorded page from their sites, as a visit to the page does, and sends no recorded data; "Show images from the site" in the View menu of the replay turns that off.
 
 ## Firefox: description
 
@@ -105,7 +105,7 @@ Open the Lens sidebar on the site you test, press Record and talk. Lens keeps yo
 - Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP and, when you recorded one, the tab video. You post the to-do when ready.
 - Send a share link: anybody opens the replay with your voice, the steps and the failed requests in a browser, with nothing to install. The link works for 30 days, or until you stop it.
 - Save the evidence as a ZIP: the report, a Playwright test that repeats your steps, the network log (HAR), the screenshots and the replay.
-- Video mode also records the tab as a video (WebM), for pages with canvas, WebGL or video. It goes into the evidence ZIP.
+- "Record tab video" also records the tab as a video (WebM), for pages with canvas, WebGL or video. It goes into the evidence ZIP.
 - Coding agents read reviewed recordings over MCP (optional).
 
 **Runs completely in your browser**

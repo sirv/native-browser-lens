@@ -14,7 +14,7 @@ as a VibeQ task.
 ## Find the review
 
 Use the `sirv-lens` MCP tools. They only read. The person connects them once: in Lens, Settings >
-Coding agents (Remote HTTP MCP) gives the command for Claude Code, Codex and Cursor, and "Hand off
+Coding agents gives the command for Claude Code, Codex and Cursor, and "Hand off
 to a coding agent" on a review syncs that review. If the tools are missing, ask the person to do
 that, or to attach the evidence ZIP of the review (Save evidence ZIP): it holds the same files.
 
