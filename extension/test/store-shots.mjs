@@ -1,7 +1,7 @@
-// Store screenshots from a real site: the public practice shop of Testsmith, whose "with bugs"
-// version has real defects. Lens records a session with a spoken description (espeak-ng), writes
-// the words down with the in-browser speech model, and drafts the title through the local proxy
-// (scripts/lens-local-proxy.mjs, your own Claude Code). Nothing is a stand-in.
+// Store screenshots from a real site: Shopify's Hydrogen demo store, where a discount code in the
+// cart returns HTTP 500 (seen 2026-11-29). Lens records a session with a spoken description
+// (espeak-ng), writes the words down with the in-browser speech model, and drafts the title through
+// the local proxy (scripts/lens-local-proxy.mjs, your own Claude Code). Nothing is a stand-in.
 //   pnpm build && node test/store-shots.mjs <folder> [profile]
 // The profile folder keeps the 650 MB speech model between runs. Then: node test/store-frames.mjs <folder>
 import { chromium } from 'playwright-core';
@@ -16,7 +16,7 @@ const profile = resolve(process.argv[3] ?? join(work, 'profile'));
 mkdirSync(out, { recursive: true });
 mkdirSync(profile, { recursive: true });
 const id = 'cggibhoaigdeemmdlfcncfkmoknndbfd';
-const site = 'https://with-bugs.practicesoftwaretesting.com';
+const site = 'https://hydrogen.shop';
 const proxyPort = 4000;
 
 // A test cannot click Chrome's permission prompt: a copy of the build has the site granted.
@@ -29,7 +29,7 @@ writeFileSync(join(extension, 'manifest.json'), JSON.stringify(manifest));
 // The voice: what a tester says while the defect happens.
 const voice = join(work, 'voice.wav');
 execFileSync('espeak-ng', ['-v', 'en-us', '-s', '135', '-w', join(work, 'say.wav'),
-  'I add the Thor Hammer to the cart. It says, something went wrong. But the cart count goes up. Now I open the cart. The line total shows zero dollars. It should be eleven dollars and fourteen cents.']);
+  'I add the Oxygen snowboard to the cart. Now I apply the discount code, winter twenty. And the whole page breaks. It says, something is wrong here. The cart should stay open, and tell me that the code is wrong.']);
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', join(work, 'say.wav'), '-af', 'adelay=1500,apad=pad_dur=2', '-ar', '48000', '-ac', '1', voice]);
 
 // The local proxy, unless one runs already.
@@ -79,7 +79,9 @@ try {
 
   const shop = await context.newPage();
   await shop.setViewportSize({ width: 1040, height: 640 });
-  await shop.goto(`${site}/#/product/9`, { waitUntil: 'networkidle' });
+  await shop.goto(`${site}/products/the-oxygen`, { waitUntil: 'domcontentloaded' });
+  await shop.getByRole('button', { name: /add to cart/i }).first().waitFor();
+  await wait(3000);
   const tabId = await worker.evaluate(async (u) => (await chrome.tabs.query({ url: `${u}/*` }))[0]?.id, site);
 
   const panel = await context.newPage();
@@ -91,55 +93,65 @@ try {
   await panel.getByRole('button', { name: /^Stop/ }).waitFor({ timeout: 15_000 });
 
   // The session, in step with the voice.
-  await wait(1500);
-  await shop.locator('[data-test="add-to-cart"]').hover();
-  await wait(1200);
-  await shop.locator('[data-test="add-to-cart"]').click();
-  await wait(7500);
-  await shop.locator('[data-test="nav-cart"]').click();
-  await wait(1500);
-  await shop.mouse.wheel(0, -600);
-  await wait(1500);
-  await shop.getByRole('cell', { name: '$00.00' }).hover();
-  await wait(5500);
-  // The whole cart page, and the panel at the same height beside it.
-  await shot(shop, 'site-recording', { fullPage: true });
-  await panel.setViewportSize({ width: 380, height: await shop.evaluate(() => document.documentElement.scrollHeight) });
+  // The step-N stills are for the promo video: the product, the code typed, the broken page.
+  const step = async (n) => (await shot(shop, `step-${n}-site`), await shot(panel, `step-${n}-panel`));
+  const cart = shop.getByRole('dialog', { name: 'Cart' });
+  await step(1);
+  await wait(1100);
+  await shop.getByRole('button', { name: /add to cart/i }).first().hover();
+  await wait(1300);
+  await shop.getByRole('button', { name: /add to cart/i }).first().click();
+  await wait(3000);
+  await cart.getByRole('textbox', { name: 'Discount code' }).click();
+  await cart.getByRole('textbox', { name: 'Discount code' }).pressSequentially('WINTER20', { delay: 120 });
+  await step(2);
+  await wait(700);
+  await cart.getByRole('button', { name: 'Apply Discount' }).click();
+  await shop.getByRole('heading', { name: /wrong here/ }).waitFor({ timeout: 20_000 });
+  await shop.mouse.move(430, 300, { steps: 12 });
+  await wait(9000);
+  await step(3);
+  await panel.setViewportSize({ width: 380, height: 760 });
   await shot(panel, 'panel-recording');
-  await wait(1500);
+  await wait(800);
 
   const [replay] = await Promise.all([
     context.waitForEvent('page', { predicate: (p) => p.url().includes('/replay.html') }),
     panel.getByRole('button', { name: /^Stop/ }).click(),
   ]);
+  // The store as the recording left it, at the height of the panel beside it.
+  await shop.setViewportSize({ width: 1040, height: 760 });
+  await wait(800);
+  await shot(shop, 'site-recording');
   await replay.setViewportSize({ width: 1440, height: 1300 });
   await replay.getByRole('region', { name: 'Recording editor' }).waitFor({ timeout: 30_000 });
   const happened = replay.getByRole('region', { name: 'What happened' });
-  await happened.getByText(/line total/i).waitFor({ timeout: 600_000 });
+  await happened.getByText(/should stay open/i).waitFor({ timeout: 300_000 });
   await replay.getByLabel(/^Show images from the site/).check();
-  // The frame where the cart shows the wrong total, with a drawing and a note on it.
-  await happened.getByRole('button', { name: /^It should be/ }).click();
+  // The frame where the page breaks, with a drawing and a note on it.
+  await happened.getByRole('button', { name: /should stay open/i }).first().click();
   await wait(2500);
-  const total = await replay.frameLocator('.stage iframe').getByRole('cell', { name: '$00.00' }).boundingBox();
+  const broken = await replay.frameLocator('.stage iframe').getByRole('heading', { name: /wrong here/ }).boundingBox();
   await replay.getByRole('button', { name: 'Draw' }).click();
-  const [cx, cy, rx, ry] = [total.x + 34, total.y + total.height / 2, 62, 26];
+  const [cx, cy, rx, ry] = [broken.x + broken.width / 2, broken.y + broken.height / 2, broken.width / 2 + 22, broken.height / 2 + 14];
   await replay.mouse.move(cx + rx, cy);
   await replay.mouse.down();
-  for (let a = 0; a <= 2 * Math.PI + 0.3; a += 0.25) await replay.mouse.move(cx + rx * Math.cos(a), cy + ry * Math.sin(a), { steps: 2 });
+  for (let a = 0; a <= 2 * Math.PI + 0.3; a += 0.2) await replay.mouse.move(cx + rx * Math.cos(a), cy + ry * Math.sin(a), { steps: 2 });
   await replay.mouse.up();
   await replay.getByRole('button', { name: 'Done drawing' }).click();
   const draft = replay.getByRole('dialog', { name: 'New note' });
-  await draft.getByLabel('Note').fill('Line total is $00.00, expected $11.14');
+  await draft.getByLabel('Note').fill('The page breaks after Apply Discount');
   await draft.getByRole('button', { name: 'Add note' }).click();
   await replay.getByRole('status', { name: 'Edits' }).filter({ hasText: /1 note.*Saved/ }).waitFor({ timeout: 15_000 });
-  await wait(1000);
+  // The replay loads the site's large product pictures.
+  await wait(8000);
   await replay.getByRole('region', { name: 'Recording editor' }).screenshot({ path: join(out, 'replay.png') });
 
   const [review] = await Promise.all([
     context.waitForEvent('page', { predicate: (p) => p.url().includes('/review.html') }),
     replay.getByRole('button', { name: 'Review and export' }).click(),
   ]);
-  await review.setViewportSize({ width: 1280, height: 730 });
+  await review.setViewportSize({ width: 1040, height: 594 });
   await review.getByRole('button', { name: 'Create review' }).waitFor({ timeout: 30_000 });
   await review.getByRole('status', { name: 'Summary' }).filter({ hasText: /wrote|drafted/i }).waitFor({ timeout: 180_000 }).catch(() => {});
   await wait(1500);
