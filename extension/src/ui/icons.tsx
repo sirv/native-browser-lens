@@ -89,3 +89,8 @@ export function LensMark() {
     </svg>
   );
 }
+
+// The settings sections that have no icon above.
+import { HardDriveIcon, InformationCircleIcon } from '@hugeicons/core-free-icons';
+export const StorageIcon = make(HardDriveIcon);
+export const InfoIcon = make(InformationCircleIcon);

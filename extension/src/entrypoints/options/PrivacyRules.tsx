@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { LensClient } from '@/lens-client';
 import type { PrivacySettings } from '@/protocol/PrivacySettings';
 import { PRIVACY_KEY, setCustomRedaction } from '@/collector/sanitize';
-import { Problem, useLoadOnFocus } from './shared';
+import { Problem, Saved, useLoadOnFocus } from './shared';
 
 type Rules = Record<keyof PrivacySettings, string>;
 
@@ -15,14 +15,14 @@ const FIELDS: { key: keyof PrivacySettings; label: string; hint: string; placeho
   },
   {
     key: 'sensitiveHeaders',
-    label: 'Redact these headers and fields',
-    hint: 'Header or field names, one per line. Lens removes their values.',
+    label: 'Remove these headers and fields',
+    hint: 'Names, one per line. Lens removes their values.',
     placeholder: 'x-tenant-token\ncustomer_ssn',
   },
   {
     key: 'sensitivePatterns',
-    label: 'Redact text that matches',
-    hint: 'Regular expressions (JavaScript), one per line. Lens replaces each match.',
+    label: 'Remove text that matches',
+    hint: 'Regular expressions, one per line. Lens replaces each match.',
     placeholder: 'ACME-\\d{6}\n\\b[A-Z]{2}\\d{8}\\b',
   },
 ];
@@ -50,10 +50,9 @@ function badSelectors(selectors: string[]) {
   });
 }
 
-/** The person's own redaction rules, on top of the built-in ones. */
-export function PrivacyRules({ client }: { client: LensClient }) {
+/** The person's own redaction rules, on top of the built-in ones. A box saves when the person leaves it. */
+export function PrivacyRules({ client, onCount }: { client: LensClient; onCount?: (rules: number) => void }) {
   const [rules, setRules] = useState<Rules | null>(null);
-  const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(false);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -62,9 +61,12 @@ export function PrivacyRules({ client }: { client: LensClient }) {
       client
         .request({ method: 'getPrivacySettings' })
         // An edit in progress stays: the focus does not replace what the person types.
-        .then((found) => setRules((current) => (current && dirtyRef.current ? current : asText(found))))
+        .then((found) => {
+          onCount?.(found.maskSelectors.length + found.sensitiveHeaders.length + found.sensitivePatterns.length);
+          setRules((current) => (current && dirtyRef.current ? current : asText(found)));
+        })
         .catch((error: Error) => setProblem(error.message)),
-    [client],
+    [client, onCount],
   );
   useLoadOnFocus(load);
 
@@ -83,15 +85,16 @@ export function PrivacyRules({ client }: { client: LensClient }) {
   const blocked = invalid.maskSelectors.length + invalid.sensitivePatterns.length > 0;
 
   async function save() {
+    if (!dirtyRef.current || blocked) return;
     setProblem(null);
     try {
       const stored = await client.request({ method: 'setPrivacySettings', params: settings });
       // The background and the recorders read this key: the new rules apply now, not at the next start.
       await browser.storage.local.set({ [PRIVACY_KEY]: stored });
       dirtyRef.current = false;
-      setDirty(false);
       setRules(asText(stored));
       setSaved(true);
+      onCount?.(stored.maskSelectors.length + stored.sensitiveHeaders.length + stored.sensitivePatterns.length);
     } catch (error) {
       setProblem((error as Error).message);
     }
@@ -99,12 +102,6 @@ export function PrivacyRules({ client }: { client: LensClient }) {
 
   return (
     <section aria-label="Privacy rules" className="card settings-section">
-      <div className="section">
-        <h2>Privacy rules</h2>
-        <p className="small muted">
-          Lens always removes passwords, tokens, cookies and card numbers. Add your own rules for the data of your product.
-        </p>
-      </div>
       {FIELDS.map((field) => (
         <div className="field" key={field.key}>
           <label htmlFor={`privacy-${field.key}`} className="label">
@@ -119,10 +116,10 @@ export function PrivacyRules({ client }: { client: LensClient }) {
             value={rules[field.key]}
             onChange={(e) => {
               dirtyRef.current = true;
-              setDirty(true);
               setSaved(false);
               setRules({ ...rules, [field.key]: e.target.value });
             }}
+            onBlur={() => void save()}
           />
           <span className="small muted">{field.hint}</span>
           {invalid[field.key].length > 0 && (
@@ -132,16 +129,7 @@ export function PrivacyRules({ client }: { client: LensClient }) {
           )}
         </div>
       ))}
-      <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={() => void save()} disabled={!dirty || blocked}>
-          Save rules
-        </button>
-        {saved && (
-          <span className="small muted" role="status">
-            Rules saved.
-          </span>
-        )}
-      </div>
+      {saved && !problem && <Saved />}
       {problem && <Problem text={problem} />}
     </section>
   );

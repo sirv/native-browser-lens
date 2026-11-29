@@ -1,14 +1,24 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LensError, type LensClient } from '@/lens-client';
 import type { DestinationSettings } from '@/protocol/DestinationSettings';
 import type { Tracker } from '@/protocol/Tracker';
 import { trackerNames } from '@/tracker-drafts';
+import { DoneIcon } from './icons';
 
 const addressFields: Partial<Record<Tracker, [string, string]>> = {
   jira: ['Jira Cloud site', 'https://team.atlassian.net'],
   basecamp: ['Basecamp to-do list or form URL', 'https://app.basecamp.com/…'],
   github: ['GitHub repository', 'https://github.com/owner/repo'],
 };
+/** The trackers in the order of the list, each with what a person must know before the choice. */
+const choices: [Tracker, string?][] = [
+  ['linear'],
+  ['jira'],
+  ['github'],
+  ['basecamp'],
+  ['vibeq', 'Files the task with the evidence. Needs a sign-in.'],
+  ['clipboard', 'Copies the report as Markdown. Paste it where you like.'],
+];
 
 async function migrateBrowserChoice(client: LensClient, settings: DestinationSettings) {
   const key = 'lens.draftDestination';
@@ -80,92 +90,98 @@ export function useDestination(client: LensClient) {
   return { settings, error, refresh };
 }
 
-export function DestinationForm({ client, onboarding = false }: { client: LensClient; onboarding?: boolean }) {
+/**
+ * The list of destinations. A choice saves at once; a tracker that needs an address saves when the
+ * address is there, and VibeQ saves after the sign-in. `vibeq` is the VibeQ sign-in: it shows only
+ * to a person who chooses VibeQ, or who is signed in.
+ */
+export function DestinationForm({ client, onboarding = false, vibeq }: { client: LensClient; onboarding?: boolean; vibeq?: ReactNode }) {
   const { settings, error, refresh } = useDestination(client);
-  const [tracker, setTracker] = useState<Tracker | '' | null>(null);
+  /** A choice that is not saved yet: it waits for its address or for the VibeQ sign-in. */
+  const [tracker, setTracker] = useState<Tracker | null>(null);
   const [address, setAddress] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState('');
-  if (onboarding && (!settings || settings.choice)) return null;
-  const selected = tracker ?? settings?.choice?.tracker ?? '';
-  const field = selected ? addressFields[selected] : undefined;
-  const needsVibeQSignIn = selected === 'vibeq' && !settings?.vibeqConnected;
-  const value = address ?? (selected === settings?.choice?.tracker ? settings?.choice?.address : '') ?? '';
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (!selected) return;
+  const commit = useCallback(async (next: Tracker, nextAddress: string) => {
     setBusy(true);
     setProblem('');
     try {
       await client.request({ method: 'setDestination', params: {
-        choice: { tracker: selected, address: field ? value.trim() : '' }, onlyIfUnset: false,
+        choice: { tracker: next, address: nextAddress }, onlyIfUnset: false,
       }});
       await refresh();
       window.dispatchEvent(new Event('lens-destination-changed'));
       setTracker(null);
       setAddress(null);
-      setMessage('Default saved.');
+      setSaved(true);
     } catch (e) {
       setProblem((e as Error).message);
     } finally {
       setBusy(false);
     }
+  }, [client, refresh]);
+
+  // The person chose VibeQ and then signed in: the choice saves now.
+  const vibeqReady = tracker === 'vibeq' && settings?.vibeqConnected === true;
+  useEffect(() => {
+    if (vibeqReady) void commit('vibeq', '');
+  }, [vibeqReady, commit]);
+
+  if (onboarding && (!settings || settings.choice)) return null;
+  const selected = tracker ?? settings?.choice?.tracker ?? null;
+  const field = selected ? addressFields[selected] : undefined;
+  const needsVibeQSignIn = selected === 'vibeq' && !settings?.vibeqConnected;
+  const value = address ?? (selected === settings?.choice?.tracker ? settings?.choice?.address : '') ?? '';
+
+  function choose(next: Tracker) {
+    setSaved(false);
+    setProblem('');
+    setAddress(null);
+    if (next === settings?.choice?.tracker) return setTracker(null);
+    setTracker(next);
+    if (!addressFields[next] && (next !== 'vibeq' || settings?.vibeqConnected)) void commit(next, '');
+  }
+
+  function saveAddress(input: HTMLInputElement) {
+    const typed = value.trim();
+    if (!selected || !typed || !input.checkValidity()) return;
+    if (selected === settings?.choice?.tracker && typed === settings.choice.address) return;
+    void commit(selected, typed);
   }
 
   return (
-    <section className="card settings-section destination-settings" aria-label="Default destination">
-      <h2>{onboarding ? 'Where do you track issues?' : 'Default destination'}</h2>
-      <p className="small muted">Lens uses this destination for every review on this computer.</p>
+    <section className="card settings-section destination-form" aria-label="Destination">
+      {onboarding && <h2>Where do you track issues?</h2>}
       {/* A failed poll keeps the form. */}
-      {settings && <form onSubmit={save}>
-        <label>Destination
-          <select aria-label="Destination" className="select" value={selected} required onChange={(e) => {
-            setTracker(e.target.value as Tracker);
-            setAddress(null);
-            setMessage('');
-            setProblem('');
-          }}>
-            <option value="" disabled>Choose a destination</option>
-            {Object.entries(trackerNames).map(([key, name]) =>
-              <option key={key} value={key}>{name}</option>
-            )}
-          </select>
-        </label>
-        {field && <label>{field[0]}
-          <input className="input" type="url" required placeholder={field[1]} value={value}
-            onChange={(e) => { setAddress(e.target.value); setMessage(''); setProblem(''); }} />
-        </label>}
-        {needsVibeQSignIn && (
-          <p className="small muted">
-            {onboarding
-              ? 'Sign in to VibeQ in Settings to use it as your default destination.'
-              : 'Sign in to VibeQ below to use it as your default destination.'}
-          </p>
-        )}
-        {needsVibeQSignIn && onboarding ? (
-          <button type="button" className="btn btn-secondary" onClick={() => void browser.runtime.openOptionsPage()}>
-            Open Settings
-          </button>
-        ) : needsVibeQSignIn ? (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              const section = document.querySelector('section[aria-label="VibeQ"]');
-              section?.scrollIntoView({ behavior: 'smooth' });
-              section?.querySelector<HTMLInputElement>('#endpoint')?.focus();
-            }}
-          >
-            Go to VibeQ sign-in
-          </button>
-        ) : (
-          <button type="submit" className="btn btn-secondary" disabled={busy || !selected || (!!field && !value.trim())}>Save default</button>
-        )}
+      {settings && <div className="choices choice-grid" role="radiogroup" aria-label="Destination">
+        {choices.map(([key, hint]) => (
+          <label key={key} className="check">
+            <input type="radio" name="destination" checked={selected === key} disabled={busy} onChange={() => choose(key)} />
+            <span>
+              {trackerNames[key]}
+              {hint && <span className="small muted" style={{ display: 'block' }}>{hint}</span>}
+            </span>
+          </label>
+        ))}
+      </div>}
+      {settings && field && <form className="field" onSubmit={(e) => { e.preventDefault(); saveAddress(e.currentTarget.elements.namedItem('address') as HTMLInputElement); }}>
+        <label htmlFor="destination-address" className="label">{field[0]}</label>
+        <input id="destination-address" name="address" className="input" type="url" required placeholder={field[1]} value={value}
+          onChange={(e) => { setAddress(e.target.value); setSaved(false); setProblem(''); }}
+          onBlur={(e) => saveAddress(e.currentTarget)} />
+        {tracker && <span className="small muted">Lens saves the choice when the address is here.</span>}
       </form>}
+      {settings && vibeq && (selected === 'vibeq' || settings.vibeqConnected) && <div className="reveal">{vibeq}</div>}
+      {needsVibeQSignIn && <p className="small muted">{vibeq ? 'Lens saves the choice after the sign-in.' : 'Sign in to VibeQ in Settings to use it.'}</p>}
+      {needsVibeQSignIn && !vibeq && (
+        <button type="button" className="btn btn-secondary" onClick={() => void browser.runtime.openOptionsPage()}>
+          Open Settings
+        </button>
+      )}
       {(problem || error) && <p role="alert" className="small">{problem || error}</p>}
-      {message && <p role="status" className="small">{message}</p>}
+      {saved && !problem && <span className="small saved-note" role="status"><DoneIcon size={14} /> Saved</span>}
     </section>
   );
 }

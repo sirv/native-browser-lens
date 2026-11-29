@@ -1,13 +1,17 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { LensClient } from '@/lens-client';
 import type { StorageUsage } from '@/protocol/StorageUsage';
-import { Problem, formatBytes, useLoadOnFocus } from './shared';
+import { Problem, Saved, formatBytes, useLoadOnFocus } from './shared';
 
 const KEEP = [7, 14, 30, 90];
 
 /** What Lens keeps on this computer, how long it keeps it, and a manual clean-up. */
-export function Storage({ client }: { client: LensClient }) {
+export function Storage({ client, onUsage }: { client: LensClient; onUsage?: (usage: StorageUsage) => void }) {
   const [usage, setUsage] = useState<StorageUsage | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (usage) onUsage?.(usage);
+  }, [usage, onUsage]);
   /** The clean-up's days as typed; until then, the retention's (or 30). */
   const [typed, setDays] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -25,8 +29,10 @@ export function Storage({ client }: { client: LensClient }) {
 
   async function retain(next: number | null, filedOnly: boolean) {
     setProblem(null);
+    setSaved(false);
     try {
       setUsage(await client.request({ method: 'setRetention', params: { days: next, filedOnly } }));
+      setSaved(true);
     } catch (error) {
       setProblem((error as Error).message);
     }
@@ -37,8 +43,8 @@ export function Storage({ client }: { client: LensClient }) {
     const days = typed ?? String(usage.retentionDays ?? 30);
     const olderThanDays = Math.floor(Number(days));
     if (!(olderThanDays >= 1)) return setProblem('Type a number of days, 1 or more.');
-    const which = usage.retentionFiledOnly ? 'filed observations' : 'observations';
-    if (!confirm(`Delete the ${which} older than ${olderThanDays} days, with their recordings and notes?`)) return;
+    const which = usage.retentionFiledOnly ? 'filed recordings' : 'recordings';
+    if (!confirm(`Delete the ${which} older than ${olderThanDays} days, with their notes?`)) return;
     setBusy(true);
     setProblem(null);
     setResult(null);
@@ -47,7 +53,7 @@ export function Storage({ client }: { client: LensClient }) {
         method: 'pruneStorage',
         params: { olderThanDays, filedOnly: usage.retentionFiledOnly },
       });
-      setResult(`Removed ${pruned.deletedObservations} observations, freed ${formatBytes(pruned.freedBytes)}.`);
+      setResult(`Removed ${pruned.deletedObservations} recordings, freed ${formatBytes(pruned.freedBytes)}.`);
       await load();
       // The app removes the files a moment later: look again for the new sizes.
       setTimeout(() => void load(), 2000);
@@ -71,15 +77,6 @@ export function Storage({ client }: { client: LensClient }) {
   const keepOptions = usage.retentionDays === null || KEEP.includes(usage.retentionDays) ? KEEP : [...KEEP, usage.retentionDays];
   return (
     <section aria-label="Storage" className="card settings-section">
-      <div className="section-row">
-        <div className="section">
-          <h2>Storage and retention</h2>
-          <p className="small muted num">
-            {usage.observationCount} observations, {usage.reviewCount} reviews
-          </p>
-        </div>
-        <strong className="num">{formatBytes(usage.totalBytes)}</strong>
-      </div>
       <div className="storage-bar" aria-hidden="true">
         {parts.map(([label, bytes, color]) => (
           <span key={label} style={{ width: `${(bytes / total) * 100}%`, background: color }} />
@@ -102,7 +99,7 @@ export function Storage({ client }: { client: LensClient }) {
       </dl>
       <div className="field">
         <label htmlFor="retention" className="label">
-          Keep observations
+          Keep recordings
         </label>
         <select
           id="retention"
@@ -110,7 +107,7 @@ export function Storage({ client }: { client: LensClient }) {
           value={keep}
           onChange={(e) => void retain(e.target.value ? Number(e.target.value) : null, usage.retentionFiledOnly)}
         >
-          <option value="">Keep forever</option>
+          <option value="">Forever</option>
           {keepOptions.map((d) => (
             <option key={d} value={d}>
               {d} days
@@ -125,12 +122,13 @@ export function Storage({ client }: { client: LensClient }) {
           onChange={(e) => void retain(usage.retentionDays, e.target.checked)}
         />
         <span>
-          Only delete filed reviews
+          Delete only filed reviews
           <span className="small muted" style={{ display: 'block' }}>
-            Observations you did not file yet stay until you delete them.
+            A recording that you did not file stays until you delete it.
           </span>
         </span>
       </label>
+      {saved && !problem && <Saved />}
       <div className="cleanup">
         <label htmlFor="prune-days" className="small">
           Delete now what is older than
