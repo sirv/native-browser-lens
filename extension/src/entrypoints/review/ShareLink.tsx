@@ -7,6 +7,9 @@ export function ShareLink({ review, voice }: { review: number; voice: boolean })
   const [busy, setBusy] = useState<'share' | 'stop' | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+  // The person's choice for a review that has a voice: its words always go, its sound only with this on.
+  const [sound, setSound] = useState(true);
+  const withVoice = voice && sound;
 
   useEffect(() => {
     void getShareLink(review).then(setLink).catch(() => {});
@@ -24,10 +27,10 @@ export function ShareLink({ review, voice }: { review: number; voice: boolean })
     try {
       // Firefox asks the person itself before an extension sends what a website showed, and a voice.
       if (import.meta.env.FIREFOX) {
-        const request = { data_collection: ['websiteContent', 'websiteActivity', 'browsingActivity', ...(voice ? ['personallyIdentifyingInfo'] : [])] };
+        const request = { data_collection: ['websiteContent', 'websiteActivity', 'browsingActivity', ...(withVoice ? ['personallyIdentifyingInfo'] : [])] };
         if (!(await browser.permissions.request(request as never))) throw new Error('Allow the requested access to make a share link.');
       }
-      const made = await shareReview(review);
+      const made = await shareReview(review, withVoice);
       setLink(made);
       await copy(made.url);
     } catch (e) {
@@ -57,7 +60,7 @@ export function ShareLink({ review, voice }: { review: number; voice: boolean })
       {link ? (
         <>
           <p className="small muted">
-            Anybody with this link sees the replay{voice ? ' and hears your voice' : ''}, with the steps and the failed requests, until {new Date(link.expiresAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}. The key is the part after the #: it is in the link only.
+            Anybody with this link sees the replay, the steps and the failed requests{voice ? ', and hears your voice if you included it,' : ''} until {new Date(link.expiresAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}. The key is the part after the #: it is in the link only.
           </p>
           <input className="input" readOnly aria-label="Share link" value={link.url} onFocus={(e) => e.currentTarget.select()} />
           <div className="attachment-actions">
@@ -75,8 +78,13 @@ export function ShareLink({ review, voice }: { review: number; voice: boolean })
       ) : (
         <>
           <p className="small muted">
-            Make a link that opens this review in any browser: the replay{voice ? ' with your voice' : ''}, the steps, the failed requests and the screenshots. Lens reads the pictures and styles of the page again and adds them, so the replay looks as the page did. Lens encrypts the review in your browser and stores it on lens.sirv.studio for 30 days. The server cannot read it, because the key stays in the link.
+            Make a link that opens this review in any browser: the replay, the steps, the failed requests and the screenshots. Lens reads the pictures and styles of the page again and adds them, so the replay looks as the page did. Lens encrypts the review in your browser and stores it on lens.sirv.studio for 30 days. The server cannot read it, because the key stays in the link.
           </p>
+          {voice && (
+            <label className="small">
+              <input type="checkbox" checked={sound} disabled={busy !== null} onChange={(e) => setSound(e.target.checked)} /> Include the sound of my voice. The parts you cut are silent. Without it, the link has your words as text only.
+            </label>
+          )}
           <div className="attachment-actions">
             <button type="button" className="btn btn-secondary" disabled={busy !== null} onClick={() => void share()}>
               {busy === 'share' ? 'Making the link…' : 'Create share link'}

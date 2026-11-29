@@ -108,16 +108,23 @@ export function keptVoice(wav: Uint8Array<ArrayBuffer>, startedAt: number, kept:
 /**
  * Makes a link that opens this review in any browser for 30 days. The review is encrypted here;
  * the server gets bytes it cannot read. A review that is shared already keeps its link.
+ * `withVoice`: the sound of the person's voice goes too. The review page shows that a review has a
+ * voice from `review.voice`, and asks the person on that ground, so the sound is only ever of the
+ * notes in `review.voice`.
  */
-export async function shareReview(reviewId: number): Promise<ShareLink> {
+export async function shareReview(reviewId: number, withVoice = true): Promise<ShareLink> {
   const shared = await getShareLink(reviewId);
   if (shared) return shared;
   const { mp4Voice, ...review } = await getStoredReview(reviewId);
   const files = await reviewFiles(review, (name) => SHARED.test(name));
-  // A capture without cuts is kept from its start to its end.
-  const kept = review.items.flatMap((item) => (item.kept.length ? item.kept : [{ from: item.startedAt, to: item.capturedAt }]));
+  // What the review keeps of the voice (export.ts): the kept parts of each recording, or all of a
+  // recording without cuts.
+  const kept = review.items
+    .filter((item) => item.kind === 'session' && item.recording)
+    .flatMap((item) => (item.kept.length ? item.kept : [{ from: item.startedAt, to: item.capturedAt }]));
   const voice: NonNullable<SharedReview['voice']> = [];
-  for (const note of mp4Voice ?? []) {
+  for (const note of withVoice ? (mp4Voice ?? []) : []) {
+    if (!review.voice.some((spoken) => spoken.startedAt === note.startedAt)) continue;
     const audio = await getBlob(note.audio.sha256);
     const wav = audio && keptVoice(audio.bytes, note.startedAt, kept);
     if (wav) voice.push({ startedAt: note.startedAt, durationMs: note.durationMs, body: bytesToBase64(wav) });

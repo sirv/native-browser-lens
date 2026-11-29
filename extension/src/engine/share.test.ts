@@ -121,11 +121,13 @@ it('a shared review carries copies of the pictures and of another site\'s style 
   const wav = new Uint8Array(await encodeWav(new Float32Array(16_000).fill(0.5)).arrayBuffer());
   const note = await addVoiceNote({ observation: cap.observation, startedAt: 2000, audio: await putBlob(wav, 'audio/wav') });
   await patchVoiceNote(note.id, { state: 'done', segments: [{ startMs: 0, endMs: 900, text: 'The cart breaks.', corrected: false }] });
+  // A second voice with no words in the review: the review page does not show it, so its sound stays home.
+  const quiet = await addVoiceNote({ observation: cap.observation, startedAt: 5000, audio: await putBlob(new Uint8Array(await encodeWav(new Float32Array(16_000).fill(0.25)).arrayBuffer()), 'audio/wav') });
+  await patchVoiceNote(quiet.id, { state: 'done', segments: [] });
   const obs = await getObservation(cap.observation);
   const review = await createReview({ observation: obs.id, revision: obs.revision, captures: [cap.id], recordings: [cap.id], typedValues: true, screenshotsChecked: true });
 
   const link = await shareReview(review.id);
-  site.close();
   const { hash, pathname } = new URL(link.url);
   const bytes = new Uint8Array(await (await fetch(`${endpoint}/api/share/${pathname.split('/').pop()}`)).arrayBuffer());
   const opened = await unseal<SharedReview>(bytes, hash.slice(1));
@@ -135,6 +137,15 @@ it('a shared review carries copies of the pictures and of another site\'s style 
   expect(Buffer.from(opened.assets![`${shop}/css/app.css`]!.body, 'base64').toString()).toBe(`b{background:url("${shop}/banner.png")}`);
   expect(opened.assets![`${shop}/pic.png`]).toEqual({ contentType: 'image/png', body: Buffer.from(png).toString('base64') });
   expect(opened.voice).toEqual([{ startedAt: 2000, durationMs: 1000, body: Buffer.from(wav).toString('base64') }]);
+
+  // The person shares again without the sound of the voice: the words stay, as text.
+  await stopSharing(review.id);
+  const silent = await shareReview(review.id, false);
+  const again = new Uint8Array(await (await fetch(`${endpoint}/api/share/${silent.id}`)).arrayBuffer());
+  const reopened = await unseal<SharedReview>(again, new URL(silent.url).hash.slice(1));
+  expect(reopened.voice).toEqual([]);
+  expect(reopened.review.voice[0]!.segments[0]!.text).toBe('The cart breaks.');
+  site.close();
 });
 
 it('a voice is silent where the person cut the recording, and is left out when nothing of it is kept', async () => {
