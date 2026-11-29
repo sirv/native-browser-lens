@@ -89,3 +89,7 @@ export function LensMark() {
     </svg>
   );
 }
+
+// The recording editor's View menu. The import sits here so that additions stay at the end of the file.
+import { ViewIcon as ViewGlyph } from '@hugeicons/core-free-icons';
+export const ViewIcon = make(ViewGlyph);

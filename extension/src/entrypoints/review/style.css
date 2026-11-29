@@ -483,3 +483,78 @@ fieldset.split legend {
 .transcript-line:hover:not(:disabled) {
   text-decoration: underline dotted;
 }
+
+/* A created review: its title, with the way back to its text beside it. */
+.review-title {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+}
+.review-title h1 {
+  flex: 1;
+  min-width: 0;
+  text-wrap: balance;
+}
+.review-title .btn {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* A recording shows itself: the page at the moment of the failure, then what happened in numbers. */
+.row.rec-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.row.rec-row > .rec-thumb {
+  grid-column: auto;
+}
+.rec-thumb {
+  position: relative;
+  display: block;
+  width: 112px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--app-shadow-hairline);
+}
+.rec-thumb:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.rec-thumb .review-shot {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+  object-fit: cover;
+  object-position: top left;
+}
+.rec-thumb > span {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--app-shadow-xs);
+}
+.rec-fail {
+  color: var(--danger-foreground);
+}
+@media (max-width: 620px) {
+  .row.rec-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .row.rec-row > .row-actions {
+    grid-column: 1 / -1;
+  }
+  .review-title {
+    flex-wrap: wrap;
+  }
+}

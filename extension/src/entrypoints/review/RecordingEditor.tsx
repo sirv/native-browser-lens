@@ -21,16 +21,17 @@ import type { Locator } from '@/protocol/Locator';
 import type { Point } from '@/protocol/Point';
 import type { TimeRange } from '@/protocol/TimeRange';
 import type { VoiceNote } from '@/protocol/VoiceNote';
-import { AddNoteIcon, CutIcon, DeleteIcon, PenIcon, TargetIcon } from '@/ui/icons';
+import { AddNoteIcon, CutIcon, DeleteIcon, PenIcon, TargetIcon, ViewIcon } from '@/ui/icons';
 import { VoiceProgress } from '../sidepanel/Voice';
 import { offlineEvents } from '@/replay-offline';
 import { Filmstrip } from './Filmstrip';
-import { TimelineNav } from './TimelineNav';
+import { Jump, SPEEDS, firstJumpKind, type JumpKind, type JumpTimes } from './TimelineNav';
 import { VideoCapturePreview } from './VideoCapturePreview';
 import { WhatHappened, type Row, type Word } from './WhatHappened';
 import {
   autoTrimBounds,
   clock,
+  jumpTarget,
   keptRanges,
   markersOf,
   sameStep,
@@ -42,6 +43,18 @@ import {
 } from './reviewHelpers';
 
 type Player = InstanceType<typeof rrwebPlayer>;
+/** Where the edits are: the page that holds the editor shows it beside its title. */
+export type SaveState = 'saved' | 'saving' | 'failed';
+/** The controls, the timeline and its legend below the replay: they stay in view with it. */
+const BELOW_STAGE_PX = 184;
+/** What the timeline's marks mean. An error is a failed request, a console error or an exception. */
+const LEGEND = [
+  ['step', 'Step'],
+  ['error', 'Error'],
+  ['note', 'Note'],
+  ['speech', 'Your voice'],
+  ['marker', 'Marker'],
+] as const;
 type Mark = { at: number; kind: 'step' | 'error' | 'note' | 'marker'; label: string };
 type Stroke = Point[];
 /** Draw: free lines; Highlight: one element, outlined, under the pointer. */
@@ -62,12 +75,14 @@ export function RecordingEditor({
   capture,
   voice,
   onVoice,
+  onSaveState,
 }: {
   client: LensClient;
   capture: Capture;
   voice: VoiceNote[];
   /** A transcript the person corrected, as the daemon saved it. */
   onVoice?: (note: VoiceNote) => void;
+  onSaveState?: (state: SaveState) => void;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLCanvasElement>(null);
@@ -109,6 +124,7 @@ export function RecordingEditor({
   useEffect(() => {
     if (!capture.recording || !stage.current || siteImages === null) return;
     let cancelled = false;
+    let unlisten = () => {};
     const target = stage.current;
     void (async () => {
       try {
@@ -124,8 +140,10 @@ export function RecordingEditor({
         // while recording, so the stage follows each resize the replay reaches.
         const fit = (recordedWidth: number, recordedHeight: number) => {
           const aspect = recordedHeight / recordedWidth;
-          // Room for the controls and the timeline below it; the shots may scroll.
-          const room = Math.max(360, window.innerHeight - 300);
+          // The room that is left in the window below the page's header, after the controls and the
+          // timeline: they stay in view with the replay. The shots may scroll.
+          const top = target.getBoundingClientRect().top + window.scrollY;
+          const room = Math.max(280, window.innerHeight - top - BELOW_STAGE_PX);
           const column = target.closest('.editor-main')?.clientWidth || target.clientWidth;
           const height = Math.min(Math.round(column * aspect), room);
           return { width: Math.round(height / aspect), height };
@@ -133,11 +151,12 @@ export function RecordingEditor({
         const viewport = (events as { type: number; data: { width?: number; height?: number } }[]).find(
           (e) => e.type === 4 && e.data.width && e.data.height,
         )?.data;
+        let recordedSize = { width: viewport?.width ?? 16, height: viewport?.height ?? 9 };
         const instance = new rrwebPlayer({
           target,
           props: {
             events,
-            ...(viewport ? fit(viewport.width!, viewport.height!) : fit(16, 9)),
+            ...fit(recordedSize.width, recordedSize.height),
             autoPlay: false,
             showController: false,
             skipInactive: false,
@@ -148,13 +167,21 @@ export function RecordingEditor({
             ],
           },
         });
+        const refit = () => {
+          // A Svelte 4 component: $set is there at run time; its types need Svelte, which Lens lacks.
+          (instance as unknown as { $set: (props: { width: number; height: number }) => void }).$set(fit(recordedSize.width, recordedSize.height));
+          instance.triggerResize();
+        };
         instance.getReplayer().on('resize', (size) => {
           const { width, height } = size as { width: number; height: number };
           if (!width || !height) return;
-          // A Svelte 4 component: $set is there at run time; its types need Svelte, which Lens lacks.
-          (instance as unknown as { $set: (props: { width: number; height: number }) => void }).$set(fit(width, height));
-          instance.triggerResize();
+          recordedSize = { width, height };
+          refit();
         });
+        // The window's size sets the room too.
+        window.addEventListener('resize', refit);
+        unlisten = () => window.removeEventListener('resize', refit);
+        if (cancelled) unlisten();
         player.current = instance;
         const meta = instance.getMetaData();
         // A replay starts at the snapshot before the recording; the recording starts at Record.
@@ -171,6 +198,7 @@ export function RecordingEditor({
     })();
     return () => {
       cancelled = true;
+      unlisten();
       player.current?.pause();
       player.current?.getReplayer().destroy();
       player.current = null;
@@ -274,6 +302,10 @@ export function RecordingEditor({
     }, 500);
     return () => clearTimeout(timer);
   }, [client, capture.id, edits, saved, saveAttempt]);
+  useEffect(() => {
+    onSaveState?.(saved ? 'saved' : saveFailed ? 'failed' : 'saving');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved, saveFailed]);
   // Closing the tab before the edits are saved would lose them: the browser asks first.
   useEffect(() => {
     if (saved) return;
@@ -322,6 +354,12 @@ export function RecordingEditor({
       event.preventDefault();
       const step = (event.shiftKey ? 1000 : 5000) * (event.key === 'ArrowLeft' ? -1 : 1);
       seek(now + step);
+    } else if (event.key.toLowerCase() === 'j') {
+      // J: the next moment of the kind in the Jump list; Shift+J: the one before.
+      const to = jumpTarget(jumpTimes[jumpKind], now, event.shiftKey ? -1 : 1);
+      if (to === null) return;
+      event.preventDefault();
+      seek(to);
     }
   };
   useEffect(() => {
@@ -357,6 +395,19 @@ export function RecordingEditor({
         .sort((a, b) => a.at - b.at),
     [voice],
   );
+  // The moments a person can jump between, by kind. Until they choose a kind, it is the first that has moments.
+  const jumpTimes = useMemo<JumpTimes>(
+    () => ({
+      error: steps.filter((s) => s.error).map((s) => s.at),
+      step: steps.filter((s) => !s.error).map((s) => s.at),
+      speech: words.map((w) => w.at),
+      note: edits.annotations.map((a) => Number(a.at)),
+      marker: markers.map((m) => m.at),
+    }),
+    [steps, words, edits.annotations, markers],
+  );
+  const [chosenKind, setChosenKind] = useState<JumpKind | null>(null);
+  const jumpKind = chosenKind ?? firstJumpKind(jumpTimes);
   /**
    * What happened, row by row: each spoken line, with what the person did and what failed from
    * that line until the next. Steps before the first line get a row of their own; a step done
@@ -652,6 +703,7 @@ export function RecordingEditor({
   const bounds = recorded
     ? autoTrimBounds([...steps.map((s) => s.at), ...markers.map((m) => m.at), ...words.flatMap((w) => [w.at, w.end])], recorded)
     : null;
+  const trimmed = edits.trimStart !== null || edits.trimEnd !== null;
 
   return (
     <section className="editor" aria-label="Recording editor">
@@ -668,18 +720,37 @@ export function RecordingEditor({
             onPointerLeave={() => setHover(null)}
           />
           {caption && <p className="caption">{caption}</p>}
+          {siteImages !== null && (
+            <details
+              className="view-menu"
+              // Escape closes the menu, and so does the focus when it leaves.
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape' || !e.currentTarget.open) return;
+                e.currentTarget.open = false;
+                e.currentTarget.querySelector('summary')?.focus();
+              }}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+              }}
+            >
+              <summary className="btn btn-secondary btn-sm">
+                <ViewIcon /> View
+              </summary>
+              {/* Focusable, so a click on its text keeps the focus in the menu. */}
+              <div className="view-pop card" tabIndex={-1}>
+                <label className="check">
+                  <input type="checkbox" checked={siteImages} onChange={(e) => chooseSiteImages(e.target.checked)} />
+                  <span>
+                    Show images from the site
+                    <span className="small muted">The replay loads them from the site again, so the site sees the visit.</span>
+                  </span>
+                </label>
+              </div>
+            </details>
+          )}
         </div>
-        {capture.recording && siteImages !== null && (
-          <label className="check small">
-            <input type="checkbox" checked={siteImages} onChange={(e) => chooseSiteImages(e.target.checked)} />
-            <span>
-              Show images from the site
-              <span className="muted"> (this replay then loads them from the site, so the site sees the visit)</span>
-            </span>
-          </label>
-        )}
 
-        <div className="controls" role="toolbar" aria-label="Playback">
+        <div className="controls" role="toolbar" aria-label="Playback and tools">
           <button type="button" className="play" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle} disabled={!span}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               {playing ? (
@@ -693,6 +764,14 @@ export function RecordingEditor({
             {span ? clock(now - span.start) : '0:00'}
             <span className="muted"> / {span ? clock(span.end - span.start) : '0:00'}</span>
           </span>
+          <select className="select" aria-label="Playback speed" value={speed} disabled={!span} onChange={(e) => setSpeed(Number(e.target.value))}>
+            {SPEEDS.map((s) => (
+              <option key={s} value={s}>
+                {s}x
+              </option>
+            ))}
+          </select>
+          <Jump disabled={!span} now={now} kind={jumpKind} onKind={setChosenKind} times={jumpTimes} onSeek={seek} />
           <span className="spacer" />
           {selection ? (
             <>
@@ -743,21 +822,6 @@ export function RecordingEditor({
             <PenIcon /> {tool === 'draw' ? 'Done drawing' : 'Draw'}
           </button>
         </div>
-
-        <TimelineNav
-          disabled={!span}
-          now={now}
-          speed={speed}
-          onSpeed={setSpeed}
-          errors={steps.filter((s) => s.error).map((s) => s.at)}
-          steps={steps.filter((s) => !s.error).map((s) => s.at)}
-          markers={markers.map((m) => m.at)}
-          speech={words.map((w) => w.at)}
-          onSeek={seek}
-          onAutoTrim={bounds && (() => change({ ...edits, ...bounds }))}
-          trimmed={edits.trimStart !== null || edits.trimEnd !== null}
-          onResetTrim={() => change({ ...edits, trimStart: null, trimEnd: null })}
-        />
 
         <div
           ref={track}
@@ -839,6 +903,34 @@ export function RecordingEditor({
             </>
           )}
         </div>
+        {/* The timeline's legend, what stays, and the trim commands: beside the thing they change. */}
+        <div className="timeline-foot small muted">
+          <span className="legend" role="group" aria-label="Legend">
+            {LEGEND.map(([kind, name]) => (
+              <span key={kind}>
+                <i data-kind={kind} />
+                {name}
+              </span>
+            ))}
+          </span>
+          <span className="num" role="status" aria-label="Edits">
+            {span && `${clock(keptMs)} of ${clock(span.end - span.start)} kept · ${edits.annotations.length} ${edits.annotations.length === 1 ? 'note' : 'notes'}`}
+          </span>
+          {trimmed && (
+            <button type="button" className="link-button" onClick={() => change({ ...edits, trimStart: null, trimEnd: null })}>
+              Reset trim
+            </button>
+          )}
+          <button
+            type="button"
+            className="link-button"
+            disabled={!bounds}
+            title="Keep from one second before the first activity to a second and a half after the last"
+            onClick={() => bounds && change({ ...edits, ...bounds })}
+          >
+            Trim idle time
+          </button>
+        </div>
         {capture.shots.length > 0 && (
           <Filmstrip
             client={client}
@@ -864,14 +956,11 @@ export function RecordingEditor({
           />
         )}
         {video && <VideoCapturePreview client={client} video={video} name={`capture-${capture.id}`} />}
-        {(edits.cuts.length > 0 || edits.trimStart !== null || edits.trimEnd !== null) && (
+        {(edits.cuts.length > 0 || trimmed) && (
           <p className="small muted">
             Only the kept parts leave. The replay of each part starts from the page as it was then.
           </p>
         )}
-        <p className="small muted num" role="status" aria-label="Edits">
-          {span && `${clock(keptMs)} of ${clock(span.end - span.start)} kept · ${edits.annotations.length} notes · ${saved ? 'Saved' : saveFailed ? 'Not saved' : 'Saving…'}`}
-        </p>
         {!saved && saveFailed && (
           <div role="alert" className="notice">
             <span>

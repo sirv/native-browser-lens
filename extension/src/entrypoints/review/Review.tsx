@@ -12,8 +12,8 @@ import type { AgentInfo } from '@/protocol/AgentInfo';
 import type { Agent } from '@/protocol/Agent';
 import type { Suggestion } from '@/protocol/Suggestion';
 import type { VoiceNote } from '@/protocol/VoiceNote';
-import { AlertIcon, DoneIcon, DraftIcon, FileIcon, LensMark, MaskIcon, PlayIcon } from '@/ui/icons';
-import { useDestination } from '@/ui/Destination';
+import { AlertIcon, DoneIcon, DraftIcon, FileIcon, LensMark, MaskIcon, PenIcon } from '@/ui/icons';
+import { DestinationForm, useDestination } from '@/ui/Destination';
 import { Attachments } from './Attachments';
 import { ShareLink } from './ShareLink';
 import { TrackerDraft } from './TrackerDraft';
@@ -28,7 +28,10 @@ import { BlobImage, ReviewedNotes, Running, SharedEvidence, Steps } from './Evid
 import { Issues, Split } from './Issues';
 import { Duplicates } from './Duplicates';
 import { VoiceTranscriptEditor } from './VoiceTranscriptEditor';
-import { clock, siteOf } from './reviewHelpers';
+import { RecordingRow } from './RecordingRow';
+import { siteOf } from './reviewHelpers';
+
+const sessions = (captures: Capture[]) => captures.filter((c) => c.kind === 'session' && c.recording);
 
 /**
  * What leaves the notebook: every capture with its recording, as the edits left it. The daemon freezes the
@@ -373,6 +376,21 @@ export function Review({ observation: id }: { observation: number }) {
     }
   }
 
+  /**
+   * A created review never changes: it is what was shared. "Edit report" goes back to the title,
+   * the findings and the notes; "Create review" then makes a new review from them.
+   */
+  function editReport() {
+    // A task filed from this review stays the task that the next filing updates.
+    if (filing?.taskUrl) setFiledTask(filing.taskUrl);
+    shown.current = { review: null, filing: null };
+    setReview(null);
+    setFiling(null);
+    setSuggestion(null);
+    setProblem(null);
+    setNotice('Edit the report, then create the review again. A share link from the review before keeps the old text.');
+  }
+
   if (!observation) {
     return (
       <main className="page review">
@@ -380,8 +398,15 @@ export function Review({ observation: id }: { observation: number }) {
       </main>
     );
   }
+  // Each recording shows itself, before and after the review is created.
+  const recordings = sessions(captures).length > 0 && (
+    <section className="card rows" aria-label="Recordings">
+      {sessions(captures).map((c) => (
+        <RecordingRow key={c.id} client={client} capture={c} />
+      ))}
+    </section>
+  );
   const readyAgents = agents.filter((a) => a.state === 'ready');
-  const sessions = captures.filter((c) => c.kind === 'session' && c.recording);
   const name = (agent: Agent) => (agent === 'codex' ? 'Codex' : 'Claude');
   // VibeQ never auto-files on review creation so the person can assign, check duplicates and hand off first.
   const quickLabel =
@@ -395,7 +420,25 @@ export function Review({ observation: id }: { observation: number }) {
   return (
     <main className="page review">
       <header className="page-head" data-draft={review ? undefined : true}>
-        <h1>{review ? review.title : <><LensMark /> Review report</>}</h1>
+        {review ? (
+          <div className="review-title">
+            <h1>{review.title}</h1>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              title="Go back to the title, the findings and your notes. You then create the review again."
+              onClick={editReport}
+              disabled={sending}
+            >
+              <PenIcon />
+              Edit report
+            </button>
+          </div>
+        ) : (
+          <h1>
+            <LensMark /> Review report
+          </h1>
+        )}
         {review && <ReviewedNotes review={review} />}
       </header>
 
@@ -408,6 +451,7 @@ export function Review({ observation: id }: { observation: number }) {
 
       {review ? (
         <>
+          {recordings}
           <SharedEvidence client={client} review={review} />
 
           <section className="group" aria-label="Send or save">
@@ -485,6 +529,8 @@ export function Review({ observation: id }: { observation: number }) {
             </div>
           )}
           {destination === 'vibeq' && !filing && <Duplicates client={client} id={id} />}
+          {/* No default destination yet: the person chooses it here, and the bar below then sends the report there. */}
+          {destinations && !defaultChoice && <DestinationForm client={client} onboarding />}
 
           {/* The destination alone: the primary button stays at the end of the bar when the bar wraps. */}
           <footer className="action-bar action-bar-end">
@@ -551,7 +597,7 @@ export function Review({ observation: id }: { observation: number }) {
                 autoOpen={autoDraft === review.id}
               />
             ) : destinationError ? <span role="alert">{destinationError}</span> : destinations ? (
-              <button type="button" className="btn btn-primary" onClick={() => void browser.runtime.openOptionsPage()}>Choose default destination</button>
+              <span className="small muted">Choose where you track issues. Lens then sends this report there.</span>
             ) : null}
           </footer>
         </>
@@ -576,28 +622,7 @@ export function Review({ observation: id }: { observation: number }) {
             </div>
           </section>
           <Issues client={client} id={id} refresh={notesVersion} />
-          {sessions.length > 0 && (
-            <section className="card rows" aria-label="Recordings">
-              {sessions.map((c) => (
-                <div key={c.id} className="row">
-                  <div className="row-text">
-                    <h2>{c.pageTitle || `Recording ${c.id}`}</h2>
-                    <p className="small muted num">
-                      {[URL.parse(c.pageUrl)?.host, c.createdAt > c.startedAt && c.startedAt > 0 ? clock(c.createdAt - c.startedAt) : null]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  </div>
-                  <div className="row-actions">
-                    <a className="btn btn-secondary" href={browser.runtime.getURL(`/replay.html?capture=${c.id}`)} target="_blank" rel="noreferrer">
-                      <PlayIcon />
-                      Open replay and transcript
-                    </a>
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
+          {recordings}
           {captures.some((c) => c.kind !== 'session') && (
             <ol aria-label="Captures to review" className="review-list">
               {captures
