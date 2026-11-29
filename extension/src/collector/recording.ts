@@ -33,6 +33,12 @@ export function scrubRecording(value: unknown): unknown {
         String(attributes.type ?? '').toLowerCase() === 'password' && 'value' in attributes) {
       attributes.value = REDACTED;
     }
+    // rrweb leaves a blocked element as an empty one of its size. A blocked hidden input has no
+    // size: it stays hidden, or the site's input styles draw it as a box in the replay.
+    if (typeof node.tagName === 'string' && node.tagName.toLowerCase() === 'input' && attributes &&
+        attributes.rr_width === '0px' && attributes.rr_height === '0px') {
+      attributes.type = 'hidden';
+    }
     // Attribute names count as field names: data-cvv, data-card-number.
     for (const key of Object.keys(node)) node[key] = SENSITIVE.test(key) || PRIVATE_WORDS.test(key) ? REDACTED : scrubRecording(node[key]);
   }

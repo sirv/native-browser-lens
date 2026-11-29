@@ -69,6 +69,18 @@ export default defineContentScript({
       recordAfter: 'DOMContentLoaded',
     });
 
+    // A page that replaces its <html> (React's root error page) leaves rrweb with the removed tree,
+    // and the replay stops there: a fresh copy of the page then.
+    const rootWatch = new MutationObserver((changes) => {
+      if (!changes.some((change) => [...change.addedNodes].includes(document.documentElement))) return;
+      try {
+        record.takeFullSnapshot(true);
+      } catch {
+        // Not recording yet.
+      }
+    });
+    rootWatch.observe(document, { childList: true });
+
     // Steps go to the background as they happen, so they outlive this document.
     let collecting: Action[] | null = null;
     const steps = new ActionRecorder(document, (action) => {
@@ -110,6 +122,7 @@ export default defineContentScript({
       removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', hidden);
       steps.stop();
+      rootWatch.disconnect();
       stopRecording?.();
       unsent = [];
       held = [];

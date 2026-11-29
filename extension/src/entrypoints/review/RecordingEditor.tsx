@@ -140,6 +140,11 @@ export function RecordingEditor({
             autoPlay: false,
             showController: false,
             skipInactive: false,
+            // rrweb stops CSS animations in a paused replay at their start: an image that fades
+            // in stays invisible. A paused frame shows where each animation ends.
+            insertStyleRules: [
+              'html.rrweb-paused *, html.rrweb-paused *::before, html.rrweb-paused *::after { animation-duration: 0s !important; animation-delay: 0s !important; }',
+            ],
           },
         });
         instance.getReplayer().on('resize', (size) => {

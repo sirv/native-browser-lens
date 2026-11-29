@@ -38,6 +38,14 @@ describe('scrubRecording', () => {
     expect(text).toContain(REDACTED);
   });
 
+  it('keeps a blocked hidden input hidden in the replay', () => {
+    const blocked = { type: 2, tagName: 'input', attributes: { rr_width: '0px', rr_height: '0px' } };
+    const marked = { type: 2, tagName: 'input', attributes: { rr_width: '120px', rr_height: '32px' } };
+    scrubRecording([blocked, marked]);
+    expect(blocked.attributes).toMatchObject({ type: 'hidden' });
+    expect(marked.attributes).not.toHaveProperty('type');
+  });
+
   it('blocks credential-like meta tags by name, property and http-equiv', () => {
     expect(BLOCK_SELECTOR).toContain('meta[property*=session i]');
     expect(BLOCK_SELECTOR).toContain('meta[http-equiv*=csrf i]');
