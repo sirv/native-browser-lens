@@ -2,7 +2,7 @@
 // Launches real Chromium with ONLY the built browser extension (ZERO native binary, ZERO NativeMessagingHosts!)
 // against a local failing fixture page, verifying:
 //  1. Sidepanel connects immediately ("Ready") with no companion app or Onboarding nag.
-//  2. Options page renders Voice (WebGPU/WASM + Groq/OpenAI), AI model (BYOK), Remote HTTP MCP, Storage, Privacy.
+//  2. Options page: the guided setup (destination, voice, AI draft, coding agents, finish) and all settings.
 //  3. Cancelling a recording saves nothing.
 //  4. Recording a failing click on the fixture site saves to IndexedDB, opens Review, freezes a Review, and builds a valid ZIP.
 //  5. A share link opens the review in a page that has only the link: the real Worker and the built
@@ -104,26 +104,30 @@ try {
   // 2. Open Options page and verify guided wizard + all-settings mode
   const options = await context.newPage();
   await options.goto(`chrome-extension://${extensionId}/options.html`);
-  await options.getByRole('heading', { name: 'Settings' }).waitFor({ timeout: 10_000 });
-  // Step 1: Destination
-  await options.getByRole('heading', { name: 'Default destination' }).waitFor({ timeout: 5_000 });
-  // Step 2: Voice notes
+  await options.getByRole('heading', { name: 'Set up Lens' }).waitFor({ timeout: 10_000 });
+  // Step 1: Destination. A choice saves at once.
+  await options.getByRole('heading', { name: 'Where do your bug reports go?' }).waitFor({ timeout: 5_000 });
+  await options.getByRole('radiogroup', { name: 'Destination' }).getByRole('radio', { name: 'Linear' }).waitFor({ timeout: 5_000 });
+  // Step 2: Voice
   await options.getByRole('button', { name: /Next: Voice/ }).click();
-  await options.getByRole('heading', { name: 'Voice notes' }).waitFor({ timeout: 5_000 });
-  // Step 3: AI summaries
-  await options.getByRole('button', { name: /Next: AI summaries/ }).click();
-  await options.getByRole('heading', { name: 'AI model (BYOK)' }).waitFor({ timeout: 5_000 });
+  await options.getByRole('radiogroup', { name: 'Who writes down your words' }).waitFor({ timeout: 5_000 });
+  // Step 3: AI draft
+  await options.getByRole('button', { name: /Next: AI draft/ }).click();
+  await options.getByRole('region', { name: 'AI draft' }).getByLabel('Provider').waitFor({ timeout: 5_000 });
   // Step 4: Coding agents
   await options.getByRole('button', { name: /Next: Coding agents/ }).click();
-  await options.getByRole('heading', { name: 'Coding agents (Remote HTTP MCP)' }).waitFor({ timeout: 5_000 });
-  // Step 5: Privacy & Storage
-  await options.getByRole('button', { name: /Next: Privacy/ }).click();
-  await options.getByRole('heading', { name: 'Setup checklist' }).waitFor({ timeout: 5_000 });
-  await options.getByRole('heading', { name: 'Storage and retention' }).waitFor({ timeout: 5_000 });
-  // Switch to All settings view and confirm all sections appear together
+  await options.getByRole('checkbox', { name: /Sync my reviews for coding agents/ }).waitFor({ timeout: 5_000 });
+  // Step 5: Finish
+  await options.getByRole('button', { name: /Next: Finish/ }).click();
+  await options.getByRole('button', { name: 'Finish setup' }).waitFor({ timeout: 5_000 });
+  // All settings: a list of sections, one section in view, and an address for each section.
   await options.getByRole('button', { name: 'All settings', exact: true }).click();
-  await options.getByRole('heading', { name: 'AI model (BYOK)' }).waitFor({ timeout: 5_000 });
-  await options.getByRole('heading', { name: 'Voice notes' }).waitFor({ timeout: 5_000 });
+  const sections = options.getByRole('navigation', { name: 'Sections' });
+  await sections.getByRole('button', { name: /^Storage/ }).click();
+  await options.getByLabel('Keep recordings').waitFor({ timeout: 5_000 });
+  await options.goto('about:blank');
+  await options.goto(`chrome-extension://${extensionId}/options.html#about`);
+  await options.getByRole('heading', { name: 'What Lens reads' }).waitFor({ timeout: 5_000 });
   await options.close();
 
   // 3. Open Sidepanel targeting the fixture tab and confirm instant Ready status (no companion app!)

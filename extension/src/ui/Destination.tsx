@@ -176,7 +176,7 @@ export function DestinationForm({ client, onboarding = false, vibeq }: { client:
       {settings && vibeq && (selected === 'vibeq' || settings.vibeqConnected) && <div className="reveal">{vibeq}</div>}
       {needsVibeQSignIn && <p className="small muted">{vibeq ? 'Lens saves the choice after the sign-in.' : 'Sign in to VibeQ in Settings to use it.'}</p>}
       {needsVibeQSignIn && !vibeq && (
-        <button type="button" className="btn btn-secondary" onClick={() => void browser.runtime.openOptionsPage()}>
+        <button type="button" className="btn btn-secondary" onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/options.html#destination') })}>
           Open Settings
         </button>
       )}

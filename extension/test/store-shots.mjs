@@ -57,23 +57,24 @@ try {
   const options = await context.newPage();
   await options.setViewportSize({ width: 1280, height: 900 });
   await options.goto(`chrome-extension://${id}/options.html`);
-  await options.getByRole('button', { name: 'All settings', exact: true }).click();
-  const destination = options.getByRole('region', { name: 'Default destination' });
-  if (await destination.getByRole('button', { name: 'Save default' }).count()) {
-    await destination.getByLabel('Destination', { exact: true }).selectOption('linear');
-    await destination.getByRole('button', { name: 'Save default' }).click();
-  }
+  // The page reads the section from the address only when it loads.
+  const section = async (name) => (await options.goto('about:blank'), await options.goto(`chrome-extension://${id}/options.html#${name}`));
+  await options.getByRole('radiogroup', { name: 'Destination' }).getByRole('radio', { name: 'Linear' }).check();
+  await section('voice');
   const speech = options.getByRole('status', { name: 'Speech model' });
+  await speech.waitFor({ timeout: 20_000 });
   if (await speech.getByRole('button', { name: 'Download the speech model' }).count()) {
-    await options.getByLabel('Language', { exact: true }).selectOption({ label: 'English (en)' });
+    await options.getByLabel('Language', { exact: true }).selectOption({ label: 'English' });
     await speech.getByRole('button', { name: 'Download the speech model' }).click();
-    await options.getByText(/is ready\. Engine/).waitFor({ timeout: 1_800_000 });
+    await options.getByText('The speech model is ready.').waitFor({ timeout: 1_800_000 });
   }
-  const ai = options.getByRole('region', { name: 'AI model' });
-  if (!(await ai.getByLabel(/^Model \(/).inputValue())) {
-    await ai.getByRole('button', { name: 'Local proxy (:4000)' }).click();
-    await ai.getByLabel(/^Model \(/).fill('claude-haiku');
-    await ai.getByLabel(/^Model \(/).blur();
+  await section('ai');
+  const ai = options.getByRole('region', { name: 'AI draft' });
+  await ai.getByLabel('Provider').selectOption('custom');
+  if (!(await ai.getByLabel('Model name').inputValue())) {
+    await ai.getByRole('button', { name: 'Local proxy' }).click();
+    await ai.getByLabel('Model name').fill('claude-haiku');
+    await ai.getByLabel('Model name').blur();
   }
   await wait(1000);
 
@@ -168,10 +169,9 @@ try {
   await review.getByRole('region', { name: 'Share link' }).screenshot({ path: join(out, 'review-send.png') });
 
   await options.bringToFront();
-  await options.reload();
-  await options.getByRole('button', { name: 'All settings', exact: true }).click();
   await options.setViewportSize({ width: 1040, height: 594 });
-  await options.getByRole('region', { name: 'Voice notes' }).evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 10));
+  await section('voice');
+  await options.getByRole('status', { name: 'Speech model' }).waitFor({ timeout: 20_000 });
   await wait(1500);
   await shot(options, 'settings');
   console.log(`shots in ${out}; profile ${profile}`);

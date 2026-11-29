@@ -55,7 +55,7 @@ export function useHandoff(_client: LensClient, site: string) {
         await navigator.clipboard.writeText(prompt).catch(() => {});
         setDone({ review: reviewId, app: 'claudeCode', report: `synced to ${synced.mcpUrl} and prompt copied` });
       } else {
-        const prompt = `Reproduce and fix Sirv Lens review #${reviewId}. (Enable Remote HTTP MCP in Lens Settings so coding agents can read the review directly, or attach the exported Evidence ZIP.)`;
+        const prompt = `Reproduce and fix Sirv Lens review #${reviewId}. (Turn on the sync for coding agents in the Lens settings so that an agent can read the review, or attach the evidence ZIP.)`;
         await navigator.clipboard.writeText(prompt);
         setDone({ review: reviewId, app: 'claudeCode', report: 'prompt copied to clipboard' });
       }
@@ -99,14 +99,14 @@ export function Handoff({ state, review }: { state: HandoffState; review: number
         <h3>Hand off to a coding agent</h3>
         <p className="small muted">
           {configured
-            ? `Sync this review to your Remote HTTP MCP (${mcpConfig!.endpoint}/mcp) and copy the prompt for Claude Code, Codex, or Cursor.`
-            : 'Enable Remote HTTP MCP in Settings so Claude Code, Codex, and Cursor can read this review directly with no desktop app.'}
+            ? `Lens syncs this review to ${mcpConfig!.endpoint}/mcp and copies the prompt for Claude Code, Codex or Cursor.`
+            : 'Turn on the sync for coding agents in Settings. Then Claude Code, Codex and Cursor can read this review.'}
         </p>
       </div>
       <div className="row-actions">
         {!configured && (
-          <button type="button" className="btn btn-ghost" onClick={() => void browser.runtime.openOptionsPage()}>
-            Configure Remote MCP
+          <button type="button" className="btn btn-ghost" onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/options.html#agents') })}>
+            Set up coding agents
           </button>
         )}
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void state.handOff(review)}>

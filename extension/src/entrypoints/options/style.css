@@ -407,34 +407,12 @@
   flex: 1;
 }
 
-.choices {
-  display: grid;
-  gap: 10px;
-}
-.choice-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-/* The fields that follow a choice. */
-.reveal {
-  display: grid;
-  gap: 12px;
-  padding: 14px;
-  border-radius: var(--radius);
-  background: var(--background);
-  box-shadow: var(--app-shadow-hairline);
-}
 .vibeq {
   display: grid;
   gap: 12px;
 }
-.saved-note,
 .ok-line {
   color: var(--success-foreground);
-}
-.saved-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 .ok-line svg {
   vertical-align: -2px;
