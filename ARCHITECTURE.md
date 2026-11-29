@@ -59,4 +59,6 @@ it stays readable in git history.
 
 - Screenshots show typed text as pixels. Recordings mask inputs and evidence is redacted, but the
   review before filing must make the person check the screenshots and mask what is private.
-- Some texts and comments in the extension still name "the app" from the desktop era.
+- Some comments in the extension still name "the app" from the desktop era.
+- Firefox without access to all sites saves a recording with an empty 1x1 screenshot. The desktop app
+  rendered one from the replay; the extension does not, and a coverage gap says so.

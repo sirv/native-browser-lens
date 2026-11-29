@@ -25,26 +25,17 @@ async function migrateBrowserChoice(client: LensClient, settings: DestinationSet
   return migrated;
 }
 
-const OUTDATED = 'Update the Lens app to choose a default destination.';
-
 export function useDestination(client: LensClient) {
   const [settings, setSettings] = useState<DestinationSettings | null>(null);
   const [error, setError] = useState('');
   const sequence = useRef(0);
   const checkedBrowserChoice = useRef(false);
-  /** True when the app answered. */
+  /** True when the settings loaded. */
   const refresh = useCallback(async (): Promise<boolean> => {
     const request = ++sequence.current;
     try {
-      let hint = '';
-      let next = await client.request({ method: 'getDestination' }).catch(async (e: Error) => {
-        if (!e.message.includes('unknown variant `getDestination`')) throw e;
-        hint = OUTDATED;
-        const account = await client.request({ method: 'getVibeQ' });
-        const connected = Boolean(account.endpoint && account.hasToken);
-        return { choice: connected ? { tracker: 'vibeq' as const, address: '' } : null, vibeqConnected: connected };
-      });
-      if (!hint && !checkedBrowserChoice.current) {
+      let next = await client.request({ method: 'getDestination' });
+      if (!checkedBrowserChoice.current) {
         next = await migrateBrowserChoice(client, next);
         checkedBrowserChoice.current = true;
       }
@@ -53,7 +44,7 @@ export function useDestination(client: LensClient) {
           previous.vibeqConnected === next.vibeqConnected &&
           previous.choice?.tracker === next.choice?.tracker &&
           previous.choice?.address === next.choice?.address ? previous : next);
-        setError(hint);
+        setError('');
       }
       return true;
     } catch (e) {
@@ -127,8 +118,8 @@ export function DestinationForm({ client, onboarding = false }: { client: LensCl
     <section className="card settings-section destination-settings" aria-label="Default destination">
       <h2>{onboarding ? 'Where do you track issues?' : 'Default destination'}</h2>
       <p className="small muted">Lens uses this destination for every review on this computer.</p>
-      {/* A failed poll (the app restarts) keeps the form; only an app too old for it hides it. */}
-      {settings && error !== OUTDATED && <form onSubmit={save}>
+      {/* A failed poll keeps the form. */}
+      {settings && <form onSubmit={save}>
         <label>Destination
           <select aria-label="Destination" className="select" value={selected} required onChange={(e) => {
             setTracker(e.target.value as Tracker);

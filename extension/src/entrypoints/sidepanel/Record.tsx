@@ -43,7 +43,7 @@ const clock = (ms: number) => {
 
 /**
  * Firefox takes a tab screenshot only with access to all sites (or right after a toolbar click). Without
- * it, the Lens app renders the screenshots from the replay; the grant stays optional, offered here once.
+ * it, a recording has its replay but no screenshots; the grant stays optional, offered here once.
  * Lens still collects only on the sites the person adds.
  */
 const ALL_SITES = { origins: ['<all_urls>'] };
@@ -57,8 +57,8 @@ export function ScreenNotice() {
   return (
     <div role="note" className="notice" data-tone="info">
       <span>
-        Screenshots: Firefox takes them only with access to all sites. Without it, the Lens app makes them from the
-        replay. Lens still collects only on the sites you add.{' '}
+        Screenshots: Firefox takes them only with access to all sites. Without it, a recording has its replay but
+        no screenshots. Lens still collects only on the sites you add.{' '}
         <button
           type="button"
           className="btn btn-ghost btn-sm"

@@ -197,11 +197,9 @@ export async function openBasecamp(address: string, review: Review, zip: boolean
     const [result] = await browser.scripting.executeScript({ target, world: 'MAIN', func: fill,
       args: [url, key, titleSelector, review.title.replace(/\s+/g, ' ').trim(), basecampNotes(review, zip)] });
     if (result?.result !== '') throw new Error(result?.result || 'Check the Notes and files in the open Basecamp draft.');
-  } catch (error) {
-    // Keep partial drafts accessible. An untouched sign-in tab can also be used for the retry.
-    const message = (error as Error).message;
-    throw new Error(message.includes('unknown variant') ? 'Update the Lens desktop app to attach files, or open a text-only draft.' : message);
   } finally {
+    // The tab stays open after an error: a partial draft stays accessible, and an untouched sign-in
+    // tab can also be used for the retry.
     client?.disconnect();
     await browser.scripting.executeScript({ target, func: (token: string) => {
       const scope = globalThis as DraftScope;

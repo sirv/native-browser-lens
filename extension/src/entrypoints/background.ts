@@ -591,10 +591,10 @@ export default defineBackground(() => {
         }
       }
       // A missing picture never holds a recording back: the steps, voice and evidence are saved.
-      if (shot === null && !recording && !shotGaps.length) {
+      if (shot === null && !shotGaps.length) {
         snapshot.gaps.push({
           channel: 'screenshot',
-          reason: 'No screenshot: Firefox takes one only with access to all sites, and this page had no replay to make one from',
+          reason: 'No screenshot: Firefox takes one only with access to all sites',
           startedAt: Date.now(),
           endedAt: null,
         });
@@ -619,8 +619,6 @@ export default defineBackground(() => {
           screenshot: screenshotBlob || shot === null ? '' : shot,
           // An older app knows no such field: it goes only with a blob that app took.
           ...(screenshotBlob ? { screenshotBlob } : {}),
-          // No picture from the browser: the app renders it, and the step shots, from the replay.
-          ...(shot === null ? { renderScreenshot: true } : {}),
           evidence: { ...snapshot, page, actions: [...actions.snapshot(tabId, from), ...pending], elements },
           recording,
           kind: session === null ? 'moment' : 'session',
@@ -919,8 +917,8 @@ export default defineBackground(() => {
     };
     const [result, spoken] = await Promise.all([capture(tabId, null, startedAt, sendVoice), voiceSoFar]);
     if (!result.ok) {
-      // The app did not take it (not running, say): the session and its voice stay for Stop again,
-      // also past a restart of this worker.
+      // The save failed (the browser's storage refused it, say): the session and its voice stay for
+      // Stop again, also past a restart of this worker.
       keptVoice.set(tabId, spoken);
       const kept =
         spoken?.ok && spoken.wav && !import.meta.env.FIREFOX
@@ -929,7 +927,7 @@ export default defineBackground(() => {
               () => ' (keep the browser open: the voice is kept in memory only)',
             )
           : '';
-      return { ok: false, error: `${result.error}. The recording is kept${kept}: press Stop again when the Lens app runs` };
+      return { ok: false, error: `${result.error}. The recording is kept${kept}: press Stop again` };
     }
     keptVoice.delete(tabId);
     dropEvidence(tabId, startedAt);
@@ -962,8 +960,8 @@ export default defineBackground(() => {
 
   /**
    * The screenshot with the private fields blacked out, as the step shots have them. Null, with a
-   * gap, when the page cannot be checked for them or changed during the shot: then the app renders
-   * the screenshot from the replay, which masks them itself.
+   * gap, when the page cannot be checked for them or changed during the shot: then the recording is
+   * saved without a screenshot.
    */
   async function maskedScreenshot(tab: Browser.tabs.Tab, gaps: CoverageGap[]): Promise<string | null> {
     const found =
@@ -982,7 +980,7 @@ export default defineBackground(() => {
 
   /** Through the debugger when attached; else the visible tab, which needs access to all sites or
    * activeTab (a toolbar click or the shortcut) and the tab in front. Null when Firefox has neither:
-   * then the Lens app renders the screenshot from the replay. */
+   * then the recording is saved without a screenshot, and a gap says so. */
   async function takeScreenshot(tab: Browser.tabs.Tab): Promise<string | null> {
     if (tab.id !== undefined && deep?.isAttached(tab.id)) return deep.screenshot(tab.id);
     if (tab.id === undefined) throw new Error('The tab is gone');
