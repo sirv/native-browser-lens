@@ -47,8 +47,9 @@ export async function shareReview(reviewId: number): Promise<ShareLink> {
 export async function stopSharing(reviewId: number): Promise<void> {
   const link = await getSetting<ShareLink | null>(settingOf(reviewId), null);
   if (!link) return;
-  const { endpoint } = await getRemoteMcpConfig();
-  const res = await fetch(`${endpoint}/api/share/${link.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${link.deleteToken}` } });
+  // The server that holds this link, not the one in Settings now: the person can change that one
+  // after sharing, and another server's "not found" must not count as deleted.
+  const res = await fetch(`${new URL(link.url).origin}/api/share/${link.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${link.deleteToken}` } });
   // Gone already (the 30 days passed) is as good as deleted.
   if (!res.ok && res.status !== 404) throw new Error(`The link is still on: the server did not delete it (HTTP ${res.status}).`);
   await setSetting(settingOf(reviewId), null);

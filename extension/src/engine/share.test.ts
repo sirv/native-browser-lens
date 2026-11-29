@@ -69,7 +69,14 @@ it('a shared review opens from the link alone, keeps one link, and stops when th
   expect(Object.keys(opened.files).sort()).toEqual(['capture-1.lens.json', 'capture-1.rrweb.json']);
   expect(JSON.parse(opened.files['capture-1.rrweb.json']!.body)).toEqual(recording);
 
+  // The person changed the server in Settings after sharing: the link still ends on the server
+  // that holds it. The new server knows no such link, and its 404 must not pass for "deleted".
+  const other = createServer((_req, res) => void res.writeHead(404).end());
+  await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+  await saveRemoteMcpConfig({ endpoint: `http://127.0.0.1:${(other.address() as { port: number }).port}` });
+
   await stopSharing(review.id);
+  other.close();
   expect(await getShareLink(review.id)).toBeNull();
   expect((await fetch(`${endpoint}/api/share/${link.id}`)).status).toBe(404);
 });
