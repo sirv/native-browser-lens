@@ -151,6 +151,8 @@ function replay(
     resize();
   });
   new ResizeObserver(resize).observe(stage);
+  // The observer sees the width only: a window that gets lower must fit the replay again too.
+  window.addEventListener('resize', resize);
   // The replay starts at the snapshot before the recording; the recording starts at Record.
   const { startTime: start, endTime: end, totalTime: total } = player.getMetaData();
   const first = Math.max(0, startedAt - start);
