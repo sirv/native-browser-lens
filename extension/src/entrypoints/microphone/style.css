@@ -1,0 +1,53 @@
+/* The microphone page: one centred card that says what happens now. */
+.mic {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+.mic-card {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(100%, 400px);
+  padding: 32px 28px 28px;
+  text-align: center;
+}
+.mic-card .mark {
+  width: 28px;
+  height: 28px;
+}
+.mic-card h1 {
+  font-size: 20px;
+}
+.mic-card p {
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+.mic-state {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--card-success);
+  color: var(--success);
+}
+.mic-state[data-tone='warning'] {
+  background: var(--card-warning);
+  color: var(--warning-foreground);
+}
+.mic-card .live-level {
+  width: 100%;
+}
+.mic-card .btn {
+  margin-top: 4px;
+}
+.mic-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted-foreground);
+  text-align: left;
+}

@@ -4,29 +4,14 @@ import { originOf, send, sitePattern, type Broadcast, type TabStatus } from '@/m
 import type { Capture } from '@/protocol/Capture';
 import type { Hello } from '@/protocol/Hello';
 import type { ObservationSummary } from '@/protocol/ObservationSummary';
-import { AlertIcon, BackIcon, CameraIcon, DeleteIcon, ExportIcon, LensMark, LinkIcon, MicIcon, PenIcon, PlayIcon, SettingsIcon } from '@/ui/icons';
-import { readable } from '@/findings';
+import type { Observation } from '@/protocol/Observation';
+import { AlertIcon, BackIcon, CameraIcon, DeleteIcon, FileIcon, LensMark, LinkIcon, MicIcon, PenIcon, PlayIcon, SettingsIcon } from '@/ui/icons';
+import { readable, splitNotes } from '@/findings';
 import type { BlobRef } from '@/protocol/BlobRef';
-import { Notes } from './Notes';
 import { VoiceNotes } from './Voice';
-import { RecordControls, ScreenNotice, useStored } from './Record';
-import { DestinationForm } from '@/ui/Destination';
+import { RecordControls, ScreenNotice, hostOf, useStored } from './Record';
 
 type Connection = { state: 'connecting' } | { state: 'ready'; hello: Hello } | { state: 'failed'; message: string };
-
-const MODE = {
-  deep: { tone: 'success', label: 'Collecting', detail: 'Collecting network, console and errors' },
-  limited: { tone: 'info', label: 'Collecting', detail: 'Network metadata only: this browser has no debugger' },
-  screenshotOnly: { tone: 'warning', label: 'Screenshots only', detail: 'The browser refused the debugger' },
-} as const;
-
-function hostOf(url: string | null | undefined) {
-  try {
-    return url ? new URL(url).host : null;
-  } catch {
-    return null;
-  }
-}
 
 function ago(ms: number) {
   const minutes = Math.round((Date.now() - ms) / 60_000);
@@ -35,14 +20,6 @@ function ago(ms: number) {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
   return new Date(ms).toLocaleDateString();
-}
-
-/** Chromium serves site icons to extensions; Firefox does not, so it gets the host's initial. */
-function SiteIcon({ origin }: { origin: string }) {
-  const [failed, setFailed] = useState(!browser.runtime.getURL('/').startsWith('chrome-extension://'));
-  if (failed) return <span className="site-icon site-initial">{(hostOf(origin) ?? '?')[0]?.toUpperCase()}</span>;
-  const src = browser.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(origin)}&size=32` as '/');
-  return <img className="site-icon" src={src} alt="" onError={() => setFailed(true)} />;
 }
 
 export function App() {
@@ -70,7 +47,9 @@ export function App() {
     }
     if (id !== null) lastWebTab.current = id;
     setTabId(id);
-    setSite(id === null ? null : ((await send<TabStatus>({ kind: 'tabStatus', tabId: id }).catch(() => null)) ?? null));
+    const status = id === null ? null : ((await send<TabStatus>({ kind: 'tabStatus', tabId: id }).catch(() => null)) ?? null);
+    setSite(status);
+    return status;
   }, []);
 
   useEffect(() => {
@@ -122,16 +101,19 @@ export function App() {
     await refreshSite();
   }
 
-  async function track() {
-    if (!client || !site?.origin) return;
+  /** Asks the browser for this site and adds it. The new status, or null when that failed. */
+  async function track(): Promise<TabStatus | null> {
+    if (!client || !site?.origin) return null;
     const origin = site.origin;
+    const refused = (message: string) => (setProblem(message), null);
     let granted: boolean;
     try {
+      // The first await of the click: the browser asks only during the person's gesture.
       granted = await browser.permissions.request({ origins: [sitePattern(origin)] });
     } catch (error) {
-      return setProblem((error as Error).message);
+      return refused((error as Error).message);
     }
-    if (!granted) return setProblem(`Lens may not read ${origin}.`);
+    if (!granted) return refused(`Lens may not read ${origin}.`);
     try {
       if (site.projectId === null) {
         await client.request({
@@ -140,15 +122,16 @@ export function App() {
         });
       }
       await send({ kind: 'projectsChanged' });
-      await refreshSite();
+      const status = await refreshSite();
       setProblem(null);
+      return status;
     } catch (error) {
-      setProblem((error as Error).message);
+      return refused((error as Error).message);
     }
   }
 
   const current = observations?.find((o) => o.id === selected) ?? null;
-  const mode = site?.mode ? MODE[site.mode] : null;
+  const recording = site?.session != null;
 
   return (
     <div className="panel">
@@ -163,19 +146,9 @@ export function App() {
           title={connection.state === 'failed' ? connection.message : undefined}
         >
           {connection.state === 'connecting' && 'Loading…'}
-          {connection.state === 'ready' && `Ready · v${connection.hello.version}`}
+          {connection.state === 'ready' && 'Ready'}
           {connection.state === 'failed' && 'Storage error'}
         </span>
-        {connection.state === 'ready' && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            title={site?.paused ? 'Resume evidence collection' : 'Pause evidence collection'}
-            onClick={() => void togglePaused()}
-          >
-            {site?.paused ? 'Resume' : 'Pause'}
-          </button>
-        )}
         <button
           type="button"
           className="btn btn-ghost btn-icon btn-sm"
@@ -197,68 +170,20 @@ export function App() {
       {connection.state === 'ready' && client && (
         <>
           <ScreenNotice />
-          <DestinationForm client={client} onboarding />
+          <RecordControls
+            client={client}
+            tabId={tabId}
+            site={site}
+            compact={current !== null || (observations?.length ?? 0) > 0}
+            problem={problem}
+            onProblem={setProblem}
+            onAllow={track}
+            onPause={() => void togglePaused().catch((error: Error) => setProblem(error.message))}
+            onRefresh={() => void refreshSite()}
+          />
 
-          <section className="card site" aria-label="This site">
-            {!current && (
-              <p className="small muted mode-hint">
-                Record a session with your voice, then review, cut and annotate it.
-              </p>
-            )}
-            {site?.origin ? (
-              <>
-                <div className="site-row">
-                  <SiteIcon key={site.origin} origin={site.origin} />
-                  <div className="site-text">
-                    <span className="site-host" title={site.origin}>
-                      {hostOf(site.origin)}
-                    </span>
-                    <span className="small muted">
-                      {site.paused
-                        ? 'Collection is paused. Click Resume in the header to collect again.'
-                        : site.debuggerDeclined
-                          ? 'Debugging cancelled — network and console paused'
-                          : (mode?.detail ?? 'Lens does not collect evidence here yet.')}
-                    </span>
-                  </div>
-                  {site.paused ? (
-                    <span className="pill" data-tone="warning">
-                      Paused
-                    </span>
-                  ) : mode ? (
-                    <span className="pill" data-tone={mode.tone}>
-                      {mode.label}
-                    </span>
-                  ) : null}
-                </div>
-                {!site.paused && !site.mode && (
-                  <button type="button" className="btn btn-primary btn-block" onClick={track}>
-                    Collect evidence on this site
-                  </button>
-                )}
-                {!site.paused && site.debuggerDeclined && tabId !== null && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-block"
-                    onClick={() => void send({ kind: 'resumeDebugger', tabId }).then(() => refreshSite())}
-                  >
-                    Reconnect debugger
-                  </button>
-                )}
-              </>
-            ) : (
-              <p className="small muted">Open a web page (http or https) to record it.</p>
-            )}
-            <RecordControls client={client} tabId={tabId} site={site} onProblem={setProblem} />
-            {problem && (
-              <div role="alert" className="notice">
-                <AlertIcon />
-                <span>{problem}</span>
-              </div>
-            )}
-          </section>
-
-          {current ? (
+          {/* A running recording has the panel: the list and an open recording wait for its Stop. */}
+          {recording ? null : current ? (
             <Detail
               key={current.id}
               client={client}
@@ -352,9 +277,9 @@ function Observations({
     onChanged();
   }
   return (
-    <section className="observations" aria-label="Your observations">
+    <section className="observations" aria-label="Your recordings">
       <div className="section-head">
-        <h2>Recordings and captures</h2>
+        <h2>Recordings</h2>
         {list.length > 0 && (
           <span className="small muted num">{shown.length === list.length ? list.length : `${shown.length} of ${list.length}`}</span>
         )}
@@ -371,7 +296,7 @@ function Observations({
           <input
             className="input obs-search"
             type="search"
-            aria-label="Search recordings and captures"
+            aria-label="Search recordings"
             placeholder="Search titles and findings"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -400,20 +325,31 @@ function Observations({
             <li>Say what you see as you go: what is wrong, what you expected.</li>
             <li>Press Stop. Lens opens the recording with your words, to cut, annotate and file.</li>
           </ol>
-          <p className="small muted">Missed the moment? Capture keeps the last ten minutes of a collected tab.</p>
         </div>
       ) : (
         days.map(([day, items]) => (
           <div key={day} className="obs-day">
             <h3 className="label">{day}</h3>
-            <ul className="obs-list" aria-label={day === dayOf(Date.now()) ? 'Observations' : `Observations from ${day}`}>
+            <ul className="obs-list" aria-label={day === 'Today' ? 'Recordings of today' : `Recordings of ${day}`}>
               {items.map((o) => (
                 <li key={o.id} className="obs-item">
                   <button type="button" className="obs-row" onClick={() => onOpen(o.id)}>
                     <Thumbnail client={client} blob={o.thumbnail} />
                     <span className="obs-text">
                       <span className="obs-title">{o.title}</span>
-                      {o.headline && <span className="obs-headline small muted">{readable(o.headline)}</span>}
+                      <span className="obs-headline small muted">
+                        {o.failedCount !== null && (
+                          <>
+                            <span className={o.failedCount ? 'fail' : undefined}>
+                              {o.failedCount === 0
+                                ? 'No failed requests'
+                                : `${o.failedCount} failed ${o.failedCount === 1 ? 'request' : 'requests'}`}
+                            </span>
+                            {hostOf(o.url) && ' · '}
+                          </>
+                        )}
+                        {hostOf(o.url)}
+                      </span>
                       <span className="obs-meta small muted num">
                         {o.kind === 'session' ? (
                           <span className="obs-kind">
@@ -482,7 +418,7 @@ function Detail({
   onBack: () => void;
   onSaved: () => void;
 }) {
-  const append = useRef<((text: string) => void) | null>(null);
+  const [record, setRecord] = useState<Observation | null>(null);
   const [captures, setCaptures] = useState<Capture[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -503,10 +439,42 @@ function Detail({
       browser.runtime.onMessage.removeListener(listener);
     };
   }, [client, observation.id, attempt]);
+  // The report as text. Lens writes the title and the findings in the background: the list's
+  // `updatedAt` says when to read them again.
+  const [reportProblem, setReportProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    client
+      .request({ method: 'getObservation', params: { id: observation.id } })
+      .then((found) => alive && (setRecord(found), setReportProblem(null)))
+      .catch((error: Error) => alive && setReportProblem(`The report did not load: ${error.message}`));
+    return () => {
+      alive = false;
+    };
+  }, [client, observation.id, observation.updatedAt]);
+  /** A voice note's words go to the end of the notes; the review page edits them. */
+  async function appendNote(text: string) {
+    try {
+      const latest = await client.request({ method: 'getObservation', params: { id: observation.id } });
+      const notes = latest.notes.trim() ? `${latest.notes.trimEnd()}\n\n${text}` : text;
+      setRecord(
+        await client.request({
+          method: 'updateObservation',
+          params: { id: observation.id, revision: latest.revision, title: latest.title, notes, tags: latest.tags },
+        }),
+      );
+      setReportProblem(null);
+      onSaved();
+    } catch (error) {
+      setReportProblem(`The words were not added to the notes: ${(error as Error).message}`);
+    }
+  }
   const open = (path: string) => void browser.tabs.create({ url: browser.runtime.getURL(path as '/') });
   const newest = captures?.at(-1);
+  const review = `/review.html?observation=${observation.id}`;
+  const parts = record ? splitNotes(record.notes) : null;
   return (
-    <section className="detail" aria-label="Observation">
+    <section className="detail" aria-label="Recording">
       <div className="detail-top">
         <button type="button" className="btn btn-ghost btn-sm back" onClick={onBack}>
           <BackIcon size={14} />
@@ -542,19 +510,52 @@ function Detail({
         <p className="small muted">Nothing recorded here yet.</p>
       )}
       <div className="detail-actions">
+        <button type="button" className="btn btn-primary" onClick={() => open(review)}>
+          <FileIcon />
+          Review and file
+        </button>
         {newest?.recording && (
-          <button type="button" className="btn btn-primary" onClick={() => open(`/replay.html?capture=${newest.id}`)}>
+          <button type="button" className="btn btn-secondary" onClick={() => open(`/replay.html?capture=${newest.id}`)}>
             <PlayIcon />
             Open in editor
           </button>
         )}
-        <button type="button" className="btn btn-secondary" onClick={() => open(`/review.html?observation=${observation.id}`)}>
-          <ExportIcon />
-          Review and file
-        </button>
       </div>
-      <Notes client={client} id={observation.id} onSaved={onSaved} appendRef={append} />
-      <VoiceNotes client={client} observation={observation.id} onAppend={(text) => append.current?.(text)} />
+      {reportProblem && (
+        <div role="alert" className="notice">
+          <AlertIcon />
+          <span>{reportProblem}</span>
+        </div>
+      )}
+      {record && parts && (
+        <article className="report" aria-label="Report">
+          <h2>{record.title}</h2>
+          {record.tags.length > 0 && (
+            <div className="tag-chips" role="group" aria-label="Tags">
+              {record.tags.map((tag) => (
+                <span key={tag} className="tag-chip">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
+          {parts.findings && (
+            <ul className="report-findings">
+              {parts.findings.map((finding, i) => (
+                <li key={i}>{readable(finding)}</li>
+              ))}
+            </ul>
+          )}
+          {parts.rest.trim() && <p className="report-notes">{parts.rest.trim()}</p>}
+          <p className="small muted">
+            {parts.findings && 'A model wrote the findings from the recording. '}
+            <button type="button" className="link" onClick={() => open(review)}>
+              Edit report
+            </button>
+          </p>
+        </article>
+      )}
+      <VoiceNotes client={client} observation={observation.id} onAppend={(text) => void appendNote(text)} />
       {captures && captures.length > 1 && (
         <section className="more" aria-label="Captures">
           <h3 className="label">All {captures.length} captures</h3>

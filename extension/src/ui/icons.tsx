@@ -93,3 +93,7 @@ export function LensMark() {
 // The recording editor's View menu. The import sits here so that additions stay at the end of the file.
 import { ViewIcon as ViewGlyph } from '@hugeicons/core-free-icons';
 export const ViewIcon = make(ViewGlyph);
+// Side panel and microphone page.
+import { Flag02Icon, MicOff01Icon } from '@hugeicons/core-free-icons';
+export const FlagIcon = make(Flag02Icon);
+export const MicOffIcon = make(MicOff01Icon);

@@ -69,12 +69,14 @@
   height: 28px;
   padding: 4px;
   border-radius: 8px;
-  background: var(--background);
+  /* A light tile in both themes: a dark site icon stays visible on the dark theme. */
+  background: #fff;
   box-shadow: var(--app-shadow-hairline);
 }
 .site-initial {
   display: grid;
   place-items: center;
+  background: var(--background);
   font: 600 13px var(--font-heading);
   color: var(--muted-foreground);
 }
@@ -361,20 +363,6 @@
   margin-left: -8px;
   color: var(--muted-foreground);
 }
-.notes {
-  display: grid;
-  gap: 10px;
-}
-.title-input {
-  height: 36px;
-  font: 600 17px var(--font-heading);
-  letter-spacing: -0.01em;
-}
-.notes-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
 .captures {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -491,49 +479,185 @@
 }
 
 /* ---------- Record ---------- */
-.mode-hint {
-  margin: -2px 0 2px;
+/* A link that is a button: the second action beside the one primary button. */
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: oklch(from var(--primary) l c h / 35%);
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
-.record-start {
+.link:hover:not(:disabled) {
+  text-decoration-color: currentColor;
+}
+.link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.link.muted {
+  color: var(--muted-foreground);
+  text-decoration-color: var(--border);
+}
+.site > .link {
+  justify-self: start;
+}
+.fail {
+  color: var(--danger-foreground);
+}
+.record-options {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
-.record-start .check svg {
+.record-options .check svg {
   vertical-align: -2px;
 }
-.record-live {
-  /* The time, Mark, Cancel and Stop: in a narrow panel, the buttons wrap. */
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 8px 8px 8px 12px;
-  border-radius: var(--radius);
+/* A line that belongs to the check above it. */
+.record-sub {
+  margin: -4px 0 0 24px;
+}
+.record-progress {
+  display: inline-block;
+  width: 72px;
+  height: 4px;
+  margin-right: 6px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--muted);
+  vertical-align: 2px;
+}
+.record-progress span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  transition: width 300ms linear;
+}
+
+/* A running recording takes the whole card. */
+.live {
   background: var(--card-danger);
 }
-.record-time {
-  font: 600 16px var(--font-heading);
-}
-.record-what {
-  /* Small enough that the time, Mark and Stop share one line at 320px. */
-  flex: 1 1 4em;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.record-mark {
-  min-width: 5.5em;
-}
-.record-end {
-  /* Cancel and Stop stay together: in a narrow panel they wrap as one. */
+.live-head {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.record-notice {
-  flex-basis: 100%;
+.live-head .rec-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: 0;
+}
+.live-timer {
+  font: 600 32px/1 var(--font-heading);
+  letter-spacing: -0.02em;
+}
+.live-site {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+}
+.live-site > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.live-site .site-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 5px;
+  font-size: 10px;
+}
+.live-level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--background);
+  box-shadow: var(--app-shadow-hairline);
+}
+.live-level > svg {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.live-level > .small {
+  flex: none;
+}
+/* The last levels of the microphone, newest at the right. */
+.live-bars {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  height: 20px;
+  min-width: 0;
+  overflow: hidden;
+}
+.live-bars i {
+  flex: none;
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--primary);
+  transition: transform 200ms var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-bars i {
+    transition: none;
+  }
+}
+.live-seen {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.live-seen div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+}
+.live-seen dd {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.live-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+.live-actions[data-confirm] {
+  grid-template-columns: 1fr 1fr;
+}
+.live-mark {
+  min-width: 6.5em;
+}
+.live-cancel {
+  justify-self: center;
+}
+.live-tip {
+  padding: 0 4px;
+  text-wrap: pretty;
+}
+
+/* With recordings in the list, the card of the site is one line; its options open on demand. */
+.record-more {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
 }
 .record-go {
   position: relative;
@@ -541,9 +665,6 @@
 .record-go .keys {
   position: absolute;
   right: 12px;
-}
-.record-hint {
-  margin: -4px 0 0;
 }
 .model-progress .btn {
   justify-self: start;
@@ -680,4 +801,35 @@ span.hero {
 }
 .terminal-install .command {
   margin-top: 8px;
+}
+
+/* ---------- The report of one recording, as text ---------- */
+.report {
+  display: grid;
+  gap: 10px;
+}
+.report h2 {
+  font: 600 17px/1.25 var(--font-heading);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.report .tag-chip {
+  padding: 0 8px;
+}
+.report-findings {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.report-findings li::marker {
+  color: var(--muted-foreground);
+}
+.report-notes {
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

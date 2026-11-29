@@ -20,7 +20,20 @@ export type BackgroundRequest =
   /** Re-enable Chrome's debugger after the person clicked Cancel on the debugging bar. */
   | { kind: 'resumeDebugger'; tabId: number }
   /** Whether the background's own connection to the app answers: true or false. */
-  | { kind: 'lensReachable' };
+  | { kind: 'lensReachable' }
+  /** What the tab's running recording holds so far: a `SessionLive`, or null when none runs. */
+  | { kind: 'sessionLive'; tabId: number }
+  /** Saves the last ten minutes of a collected tab as a capture: a `CaptureResult`. */
+  | { kind: 'captureMoment'; tabId: number };
+
+export interface SessionLive {
+  steps: number;
+  /** Requests that failed: an answer of 400 or more, or no answer. */
+  failed: number;
+  lastStep: string | null;
+  /** The microphone now, 0 to 1; null when the background does not record the voice. */
+  level: number | null;
+}
 
 export type CaptureResult =
   | { ok: true; capture: Capture; voiceError?: string }
@@ -33,14 +46,14 @@ export type SessionStart =
 
 /** Background → the offscreen page (Chrome), which holds a session's microphone. */
 export type OffscreenRequest =
-  | { target: 'offscreen'; kind: 'mic-start' | 'mic-stop' | 'mic-cancel' }
+  | { target: 'offscreen'; kind: 'mic-start' | 'mic-stop' | 'mic-cancel' | 'mic-level' }
   | { target: 'offscreen'; kind: 'mic-part'; id: number; offset: number };
 /**
  * mic-stop gives the WAV's size and an id; mic-part then gives that WAV in base64 parts from
  * `offset` on. The id makes sure every part comes from the same WAV.
  */
 export type OffscreenReply =
-  | { ok: true; startedAt: number; size?: number; id?: number; wav?: string }
+  | { ok: true; startedAt: number; size?: number; id?: number; wav?: string; level?: number }
   | { ok: false; error: string; blocked?: boolean };
 /** One message carries at most 64 MiB: a long voice note goes in parts of this many bytes. */
 export const OFFSCREEN_PART_BYTES = 8 * 1024 * 1024;

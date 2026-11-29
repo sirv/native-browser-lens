@@ -64,6 +64,13 @@ function cancelled(e: EvidenceEvent): boolean {
   return e.data.canceled === true || /NS_BINDING_ABORTED|ERR_ABORTED|NS_ERROR_ABORT/.test(text);
 }
 
+/** How many requests failed: an answer of 400 or more, or no answer. The rule of `stepsOf`. */
+export function failedRequests(events: { timestamp: number; kind: string; data: unknown }[]): number {
+  return (events as EvidenceEvent[]).filter(
+    (e) => e.data && ((e.kind === 'response' && Number(e.data.status) >= 400) || (e.kind === 'networkFailure' && !cancelled(e))),
+  ).length;
+}
+
 /**
  * What the person did and what failed, in order, in words: failed requests name their method
  * and path, and requests the browser cancelled itself leave the list.

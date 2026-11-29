@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepsOf } from './steps';
+import { failedRequests, stepsOf } from './steps';
 import type { Action } from './protocol/Action';
 
 const page = 'https://app.test/assets';
@@ -37,5 +37,20 @@ describe('stepsOf', () => {
       'Request failed · POST /api/assets',
       'HTTP 404 · cdn.other/p.png',
     ]);
+  });
+});
+
+describe('failedRequests', () => {
+  it('counts answers of 400 or more and requests with no answer, not browser cancels or console errors', () => {
+    expect(
+      failedRequests([
+        { timestamp: 1, kind: 'response', data: { status: 200 } },
+        { timestamp: 2, kind: 'response', data: { status: 500 } },
+        { timestamp: 3, kind: 'networkFailure', data: { errorText: 'net::ERR_CONNECTION_RESET' } },
+        { timestamp: 4, kind: 'networkFailure', data: { errorText: 'net::ERR_ABORTED' } },
+        { timestamp: 5, kind: 'console', data: { level: 'error', text: 'boom' } },
+        { timestamp: 6, kind: 'response', data: null },
+      ]),
+    ).toBe(2);
   });
 });

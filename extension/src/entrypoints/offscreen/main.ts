@@ -57,6 +57,8 @@ async function handle(message: OffscreenRequest): Promise<OffscreenReply> {
       if (message.offset + OFFSCREEN_PART_BYTES >= stopped.wav.length) stopped = null;
       return reply;
     }
+    case 'mic-level':
+      return current ? { ok: true, startedAt: current.startedAt, level: current.level() } : { ok: false, error: 'No microphone runs.' };
     case 'mic-cancel':
       starts++;
       current?.cancel();

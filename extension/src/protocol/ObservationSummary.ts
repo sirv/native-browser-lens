@@ -13,7 +13,11 @@ kind: CaptureKind,
 /**
  * The length of its recordings, in milliseconds.
  */
-durationMs: number, voiceCount: number, status: ObservationStatus, 
+durationMs: number, voiceCount: number, 
+/**
+ * Requests that failed in its captures; null when a capture is older than this count.
+ */
+failedCount: number | null, status: ObservationStatus, 
 /**
  * The newest capture's screenshot, for a thumbnail.
  */
