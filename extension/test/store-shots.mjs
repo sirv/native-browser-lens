@@ -89,7 +89,8 @@ try {
   await panel.setViewportSize({ width: 380, height: 640 });
   await panel.goto(`chrome-extension://${id}/sidepanel.html?tab=${tabId}`);
   await panel.getByRole('status', { name: 'Status' }).filter({ hasText: /^Ready/ }).waitFor({ timeout: 20_000 });
-  await panel.getByRole('button', { name: 'Record this site' }).click();
+  // A profile that read the site before shows "Record".
+  await panel.getByRole('button', { name: /^Record( this site)?$/ }).click();
   await panel.getByRole('button', { name: 'Stop and open' }).waitFor({ timeout: 20_000 });
 
   // The session, in step with the voice.
