@@ -1,3 +1,4 @@
-// The install panel: the visitor's browser gets the solid button.
+// The visitor's browser gets its own install button: in the hero and, as the solid one, in the install panel.
 const browser = navigator.userAgent.includes('Firefox') ? 'firefox' : 'chromium';
+for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== browser;
 document.querySelector(`.install [data-browser="${browser}"]`)?.setAttribute('data-here', '');
