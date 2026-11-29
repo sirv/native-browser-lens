@@ -177,6 +177,10 @@ p, dl, dd, figure, ol, ul { margin: 0; }
   .section-head { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: 64px; align-items: end; }
 }
 
+/* The film of the same bug. */
+.film { margin-top: 56px; border-radius: 20px; overflow: hidden; background: #fff; box-shadow: var(--shadow-window); scroll-margin-top: 96px; }
+.film video { width: 100%; aspect-ratio: 16 / 9; }
+
 /* The three steps: copy on one side, the real screen on a tinted stage on the other. */
 .steps { list-style: none; padding: 0; margin-top: 72px; display: grid; gap: 96px; }
 .step { display: grid; gap: 32px; align-items: center; }
