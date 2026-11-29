@@ -5,12 +5,14 @@ took place; correct anything that is wrong.
 
 ## What it is
 
-A free desktop app plus a browser extension (Chrome, Edge, Brave, Chromium, Firefox). The person
-presses Record in the side panel, uses the site and talks. Lens keeps the clicks, keys, page
-changes, network and console, the voice (transcribed locally with Whisper) and an rrweb replay.
-Stop opens a review: title and findings, notes, marks and masks on shots, a replay with captions.
-The review goes to Linear, GitHub Issues, Jira Cloud, Basecamp, VibeQ or the clipboard, or to a
-coding agent (Claude Code, Codex, Cursor, T3 Code, Zeron) through MCP and the `lens` CLI.
+A free browser extension (Chrome, Edge, Brave, Chromium, Firefox). Since 0.13 there is no desktop
+app: everything runs in the extension. The person presses Record in the side panel, uses the site
+and talks. Lens keeps the clicks, keys, page changes, network and console, the voice (written down
+in the browser by Parakeet TDT or Whisper, or by the person's own Groq or OpenAI key) and an rrweb
+replay. Stop opens the recording editor, then a review: title and findings (the person's own AI key
+or local model), notes, marks and masks on shots, a replay with captions. The review goes to
+Linear, GitHub Issues, Jira Cloud, Basecamp or VibeQ, to an evidence ZIP, or to a coding agent
+(Claude Code, Codex, Cursor) through Remote HTTP MCP.
 
 ## Unique mechanism
 

@@ -15,7 +15,6 @@ exhibits, redactions. The app keeps Sirv's sid-kit look; the site shares only it
 | `--blue-ink` | blue as text | blue as text | links, "You said", Q./A. |
 | `--fail` | red | red | failures only (HTTP 500) |
 | `--band*` | ink band | deeper ink | the one dark band: what an agent gets |
-| `--bar` | near black | near white | redaction bars |
 | `--line` | 1.75rem | | the line pitch; section spacing is a multiple of it |
 
 ## Type
@@ -26,12 +25,24 @@ exhibits, redactions. The app keeps Sirv's sid-kit look; the site shares only it
 ## Rules
 
 - Paper or ink: no gray card fills and no soft shadows. Edges are 1px hairlines, radii 3–6px.
-- Product screenshots are exhibits: a hairline frame and a blue sticker, `Exhibit A` to `E`.
-- The visitor's system is the solid download box; the others are dashed.
+- Product captures are exhibits: a hairline frame and a blue sticker. `Exhibit A` is the film,
+  `B` to `E` are the screens of the same recording.
+- The headline runs across the page like a case caption; the pitch and the sheet sit under it.
+- The three stations (Record, Review, File) are numbered in a gutter behind a double rule, like the
+  lines of the sheet.
+- The visitor's browser is the solid install box; the other is dashed.
 - One motion: the hero lines type in once, in order. Reduced motion shows them at once.
 - No eyebrows above headings; the Q./A. marks in Questions are the transcript's own form.
 
 ## Sources
 
-- Screenshots: `node site/screenshots.mjs` (demo store, temp LENS_HOME, Claude stand-in).
+Everything shows one real recording on hydrogen.shop (Shopify's Hydrogen demo store), made by
+`extension/test/store-shots.mjs <folder>`. The sheet lines and the record excerpt are its real values.
+
+- Exhibits B to E, from that folder:
+  `magick step-2-site.png \( -size 2x1280 xc:'#d5d8de' \) step-2-panel.png +append -quality 88 shot-record.webp`,
+  `magick replay.png -crop 2784x1560+0+0 +repage -quality 88 shot-replay.webp`,
+  `magick review-draft.png -quality 88 shot-review.webp`, `magick review.png -quality 88 shot-file.webp`.
+- Exhibit A (`promo.mp4`, `promo.jpg`): the 22-second film, built from the same stills; music by
+  ElevenLabs.
 - og.png: `node site/og.mjs`.

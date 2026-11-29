@@ -9,22 +9,21 @@ const { chromium } = createRequire(join(root, 'extension/package.json'))('playwr
 const pub = join(root, 'site/public');
 const html = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/assets/site.css"><style>
 body{width:1200px;height:630px;overflow:hidden;margin:0}
-.og{display:grid;grid-template-columns:1fr 520px;gap:48px;padding:56px 64px;height:630px;box-sizing:border-box;align-items:center}
-.og h1{font-size:68px;line-height:.98;font-weight:800;letter-spacing:-0.022em;margin-top:28px}
+.og{display:grid;grid-template-columns:1fr 500px;gap:48px;padding:56px 64px;height:630px;box-sizing:border-box;align-items:center}
+.og h1{font-size:54px;line-height:1.02;white-space:nowrap;font-weight:800;letter-spacing:-0.022em;margin-top:28px}
 .og .brand{font-size:26px}.og .brand img{width:40px;height:40px}
 .og .url{margin-top:28px;font:400 20px var(--record);color:var(--ink-soft)}
-.og .lines li{animation:none!important}.og .lines .bar{animation:none!important}
+.og .lines li{animation:none!important}
 
 </style></head><body><div class="og"><div><span class="brand"><img src="/assets/icon.svg" alt="">Sirv Lens</span>
-<h1>Show the bug. Say what's wrong. Hand it to an agent.</h1><p class="url">lens.sirv.studio · free</p></div>
-<figure class="sheet"><div class="caption"><p class="caption-case">Checkout: total shows NaN after the SAVE20 coupon</p><p class="caption-meta">shop.juniper.test · 0:21 · with your voice</p></div>
+<h1>Show the bug.<br>Say what's wrong.<br>Hand it to an agent.</h1><p class="url">lens.sirv.studio · free</p></div>
+<figure class="sheet"><div class="caption"><p class="caption-case">Discount code Winter20 breaks the whole page</p><p class="caption-meta">hydrogen.shop · 0:20 · with your voice</p></div>
 <ol class="lines">
-<li><time>0:01</time><span class="who who-say">You said</span><span class="what"><q>I apply the coupon, SAVE20.</q></span></li>
-<li><time>0:04</time><span class="who">Step</span><span class="what">Click button <b>“Apply”</b></span></li>
-<li class="fail"><time>0:04</time><span class="who">HTTP 500</span><span class="what"><code>POST /api/price</code></span></li>
-<li><time>0:05</time><span class="who">Screen</span><span class="what">Appeared: <b>“$NaN”</b></span></li>
-<li><time>0:06</time><span class="who who-say">You said</span><span class="what"><q>The total is broken.</q></span></li>
-<li><time>0:12</time><span class="who">Step</span><span class="what">Card number <span class="bar"></span></span></li>
+<li><time>0:04</time><span class="who who-say">You said</span><span class="what"><q>Now I apply the discount code.</q></span></li>
+<li><time>0:09</time><span class="who">Step</span><span class="what">Click button <b>“Apply Discount”</b></span></li>
+<li class="fail"><time>0:09</time><span class="who">HTTP 500</span><span class="what"><code>POST /cart</code></span></li>
+<li><time>0:10</time><span class="who who-say">You said</span><span class="what"><q>It says, Something is wrong here.</q></span></li>
+<li><time>0:13</time><span class="who who-say">You said</span><span class="what"><q>The cart should stay open.</q></span></li>
 </ol><span class="exhibit exhibit-link">Exhibit <b>A</b></span></figure></div></body></html>`;
 const types = { '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const server = createServer((req, res) => {

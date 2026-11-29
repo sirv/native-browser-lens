@@ -5,7 +5,7 @@ primary_target: "public/index.html"
 related_targets: []
 ---
 
-Scope: lens.sirv.studio landing page (site/public/index.html), Persuade. Visitor: a developer, QA or product person who finds browser bugs and hands them on. Action: download Lens. Proof: real captures of the current extension on a demo store (site/screenshots.mjs). Constraints: self-hosted assets, CSP in _headers, manifest-driven downloads, light and dark, 390px phones.
+Scope: lens.sirv.studio landing page (site/public/index.html), Persuade. Visitor: a developer, QA or product person who finds browser bugs and hands them on. Action: download Lens. Proof: one real recording of the current extension on hydrogen.shop (extension/test/store-shots.mjs), as a film and four screens. Constraints: self-hosted assets, CSP in _headers, manifest-driven downloads, light and dark, 390px phones.
 
 ## Direction contract
 
@@ -15,7 +15,7 @@ OWN-WORLD: Paper-white sheet and blue-black ink; a double hairline margin rule; 
 
 STORY: In one viewport the visitor reads what Lens keeps (what you did, what the page did, what you said, on one clock), then sees each claim as a numbered exhibit from the real app, learns what an agent gets, sees what is redacted, and downloads.
 
-FIRST VIEWPORT: Left, the H1 at display size, a two-line lede, Download (OS-aware) and How it works. Right, the transcript sheet: a case caption with the bug title, then six numbered lines (you said / step / 500 / screen) that type in once; an exhibit sticker links down to Exhibit A.
+FIRST VIEWPORT: The H1 across the page at display size, like a case caption. Under it, left: a short lede, Add to Chrome and Watch the 22-second film. Right: the transcript sheet of the real hydrogen.shop recording, a case caption with the bug title, then eight numbered lines (you said / step / 500) that type in once; an exhibit sticker links down to Exhibit A, the film.
 
 FORM: Court reporter's transcript with exhibits, candidate 3 of 7; seed key f66ca004.
 
