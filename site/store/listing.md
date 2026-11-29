@@ -43,6 +43,7 @@ Open the Lens side panel on the site you test, press Record and talk. Lens keeps
 - Trim and cut, draw on the page, highlight an element, and black out anything private.
 - With your own AI key or a local model (optional), Lens writes the title and findings and splits a long recording into one task per problem.
 - Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP and, when you recorded one, the tab video. You post the to-do when ready.
+- Send a share link: anybody opens the replay, the steps and the failed requests in a browser, with nothing to install. The link works for 30 days, or until you stop it.
 - Save the evidence as a ZIP: the report, a Playwright test that repeats your steps, the network log (HAR), the screenshots and the replay.
 - Video mode also records the tab as a video (WebM), for pages with canvas, WebGL or video. It goes into the evidence ZIP.
 - Coding agents read reviewed recordings over MCP (optional).
@@ -54,9 +55,10 @@ Runs completely in your browser
 
 Private by default
 - Lens reads a site only after you allow it, one site at a time.
-- Recordings and your voice stay in your browser until you file or export them. A tab video keeps the sound it was recorded with, which can include your voice.
+- Recordings and your voice stay in your browser until you file, export or share them. A tab video keeps the sound it was recorded with, which can include your voice.
 - Passwords, card numbers and private fields are masked. Cookies, request headers and tokens are never recorded.
-- No analytics, no tracking, and no server of ours. Lens sends data only where you choose: your tracker, your AI provider, your MCP endpoint.
+- A share link is encrypted in your browser. The key stays in the link, so the Lens server stores a file that it cannot read.
+- No analytics and no tracking. Lens sends data only where you choose: your tracker, your AI provider, a share link, and the Lens MCP service when you sync a review for a coding agent.
 
 Why each permission: https://lens.sirv.studio/permissions
 Privacy policy: https://lens.sirv.studio/privacy
@@ -79,13 +81,13 @@ Permission justifications:
 
 Remote code: No. All code is in the package.
 
-Data usage (handled in the user's browser, sent only where the user files): Website content, User activity, Web history, Personally identifiable information (optional recorded voice). Certify: not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used for creditworthiness or lending.
+Data usage (handled in the user's browser, sent only where the user files or shares; a share link is encrypted in the browser and the publisher's server cannot read it): Website content, User activity, Web history, Personally identifiable information (optional recorded voice). Certify: not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used for creditworthiness or lending.
 
 ## Firefox: notes for reviewers
 
 The extension needs no companion app since 0.13. To test: load the add-on, open its sidebar on any http(s) site, choose "Collect evidence on this site", then Record and Stop. The recording opens for review.
 
-Source: the package is built with WXT (Vite) from the attached source archive; see BUILD.md in it (`pnpm install --frozen-lockfile && pnpm zip:firefox`). The `<all_urls>` optional permission is requested only because Firefox allows tab screenshots (tabs.captureVisibleTab) only with it; Lens still records only the sites the user adds. Basecamp draft sharing requests optional Firefox data permissions for the selected review content and URLs, recorded interactions in attachments, and microphone audio when included.
+Source: the package is built with WXT (Vite) from the attached source archive; see BUILD.md in it (`pnpm install --frozen-lockfile && pnpm zip:firefox`). The `<all_urls>` optional permission is requested only because Firefox allows tab screenshots (tabs.captureVisibleTab) only with it; Lens still records only the sites the user adds. Basecamp draft sharing requests optional Firefox data permissions for the selected review content and URLs, recorded interactions in attachments, and microphone audio when included. "Create share link" on a review requests the optional data permissions for website content, website activity and browsing activity, then uploads the review to lens.sirv.studio, encrypted in the browser (AES-256-GCM; the key is only in the link, after the #). The page that opens a link is built from `extension/src/viewer` by `node site/deploy.mjs`; it is not part of the add-on.
 
 ## Firefox: description
 
@@ -101,6 +103,7 @@ Open the Lens sidebar on the site you test, press Record and talk. Lens keeps yo
 - Trim and cut, draw on the page, highlight an element, and black out anything private.
 - With your own AI key or a local model (optional), Lens writes the title and findings and splits a long recording into one task per problem.
 - Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP and, when you recorded one, the tab video. You post the to-do when ready.
+- Send a share link: anybody opens the replay, the steps and the failed requests in a browser, with nothing to install. The link works for 30 days, or until you stop it.
 - Save the evidence as a ZIP: the report, a Playwright test that repeats your steps, the network log (HAR), the screenshots and the replay.
 - Video mode also records the tab as a video (WebM), for pages with canvas, WebGL or video. It goes into the evidence ZIP.
 - Coding agents read reviewed recordings over MCP (optional).
@@ -119,9 +122,10 @@ Open the Lens sidebar on the site you test, press Record and talk. Lens keeps yo
 **Private by default**
 
 - Lens reads a site only after you allow it, one site at a time.
-- Recordings and your voice stay in your browser until you file or export them. A tab video keeps the sound it was recorded with, which can include your voice.
+- Recordings and your voice stay in your browser until you file, export or share them. A tab video keeps the sound it was recorded with, which can include your voice.
 - Passwords, card numbers and private fields are masked. Cookies, request headers and tokens are never recorded.
-- No analytics and no tracking. Lens sends data only where you choose: your tracker, your AI provider, and the Lens MCP service when you sync a review for a coding agent.
+- A share link is encrypted in your browser. The key stays in the link, so the Lens server stores a file that it cannot read. Firefox asks for your consent before Lens uploads it.
+- No analytics and no tracking. Lens sends data only where you choose: your tracker, your AI provider, a share link, and the Lens MCP service when you sync a review for a coding agent.
 
 Why each permission: https://lens.sirv.studio/permissions
 Privacy policy: https://lens.sirv.studio/privacy

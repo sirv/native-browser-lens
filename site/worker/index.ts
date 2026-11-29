@@ -6,12 +6,17 @@
  *   PUT  /api/mcp/reviews/:id   (Bearer token auth; stores synced review + files in KV)
  *   DELETE /api/mcp/reviews/:id (Bearer token auth)
  *   POST /mcp                   (Streamable HTTP JSON-RPC 2.0 MCP server, Bearer token auth)
+ *   POST /api/share             (no account; stores an encrypted review for 30 days)
+ *   GET  /api/share/:id         (the encrypted bytes, for anybody with the id)
+ *   DELETE /api/share/:id       (Bearer delete token of that share)
+ *   GET  /s/:id                 (the viewer page; the key is after the # and never reaches here)
  *   *                           (Falls through to Cloudflare Workers static ASSETS)
  */
 
 export interface KVNamespaceLike {
   get(key: string, type?: 'text' | 'json'): Promise<unknown>;
-  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  getWithMetadata(key: string, type: 'arrayBuffer'): Promise<{ value: ArrayBuffer | null; metadata: unknown }>;
+  put(key: string, value: string | ArrayBuffer, options?: { expirationTtl?: number; metadata?: unknown }): Promise<void>;
   delete(key: string): Promise<void>;
 }
 
@@ -22,6 +27,8 @@ export interface FetcherLike {
 export interface Env {
   LENS_MCP_KV?: KVNamespaceLike;
   ASSETS?: FetcherLike;
+  /** Cloudflare rate limit binding: how fast one address may make share links. */
+  SHARE_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
 
 interface StoredFile {
@@ -597,12 +604,80 @@ async function handleMcpRpc(kv: KVNamespaceLike, ns: string, rpc: { id?: unknown
   return err(-32601, `Unsupported MCP method: ${rpc.method}`);
 }
 
+// Share links. A review arrives encrypted (extension/src/share.ts) and its key never does, so this
+// server stores bytes it cannot read. KV takes 25 MiB a value; a share stays under that.
+const SHARE_MAX_BYTES = 20 * 1024 * 1024;
+const SHARE_TTL_SECONDS = 30 * 86400;
+const SHARE_ID = /^[A-Za-z0-9_-]{22}$/;
+/**
+ * The viewer page loads its own script and style and nothing else. The replay inside it is a
+ * rebuilt copy of someone's page: it may not fetch from that site, run a script or post a form.
+ */
+const VIEWER_POLICY =
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; " +
+  "connect-src 'self'; frame-src about: blob: data:; media-src data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+const randomToken = (bytes: number) =>
+  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(bytes)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function handleShare(request: Request, env: Env, url: URL): Promise<Response> {
+  const kv = env.LENS_MCP_KV;
+  if (!kv) return jsonResponse({ error: 'Share links are not set up on this server.' }, 503);
+
+  if (url.pathname === '/api/share' && request.method === 'POST') {
+    const limited = await env.SHARE_LIMIT?.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'unknown' });
+    if (limited && !limited.success) return jsonResponse({ error: 'Too many share links from this address. Try again in a minute.' }, 429);
+    if (Number(request.headers.get('Content-Length') ?? 0) > SHARE_MAX_BYTES) return jsonResponse({ error: 'This review is too large for a share link.' }, 413);
+    const body = await request.arrayBuffer();
+    if (body.byteLength === 0) return jsonResponse({ error: 'Nothing to share.' }, 400);
+    if (body.byteLength > SHARE_MAX_BYTES) return jsonResponse({ error: 'This review is too large for a share link.' }, 413);
+    const id = randomToken(16);
+    const deleteToken = randomToken(24);
+    await kv.put(`share:${id}`, body, { expirationTtl: SHARE_TTL_SECONDS, metadata: { del: await sha256Hex(deleteToken) } });
+    return jsonResponse({ id, deleteToken, expiresAt: Date.now() + SHARE_TTL_SECONDS * 1000 }, 201);
+  }
+
+  const id = url.pathname.slice('/api/share/'.length);
+  if (!SHARE_ID.test(id)) return jsonResponse({ error: 'Not found' }, 404);
+  const found = await kv.getWithMetadata(`share:${id}`, 'arrayBuffer');
+  if (!found.value) return jsonResponse({ error: 'This link ended or never was.' }, 404);
+
+  if (request.method === 'GET') {
+    return new Response(found.value, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', ...CORS_HEADERS } });
+  }
+  if (request.method === 'DELETE') {
+    const token = (request.headers.get('Authorization') ?? '').match(/^Bearer\s+(\S+)$/i)?.[1] ?? '';
+    if ((await sha256Hex(token)) !== (found.metadata as { del?: string } | null)?.del) return jsonResponse({ error: 'Only the person who made this link can end it.' }, 403);
+    await kv.delete(`share:${id}`);
+    return jsonResponse({ ok: true });
+  }
+  return jsonResponse({ error: 'Method not allowed' }, 405);
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    if (request.method === 'OPTIONS' && (url.pathname === '/mcp' || url.pathname.startsWith('/api/mcp/'))) {
+    if (request.method === 'OPTIONS' && (url.pathname === '/mcp' || url.pathname.startsWith('/api/'))) {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    if (url.pathname === '/api/share' || url.pathname.startsWith('/api/share/')) return handleShare(request, env, url);
+
+    // Every share link is the same page: the id and the key are read by the page's script.
+    if (url.pathname.startsWith('/s/') && request.method === 'GET' && env.ASSETS) {
+      const page = await env.ASSETS.fetch(new Request(new URL('/share', url), request));
+      return new Response(page.body, {
+        status: page.status,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy': VIEWER_POLICY,
+          'Referrer-Policy': 'no-referrer',
+          'X-Robots-Tag': 'noindex, nofollow',
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'no-cache',
+        },
+      });
     }
 
     if (url.pathname === '/api/mcp/health') {

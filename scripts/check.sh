@@ -10,6 +10,8 @@ pnpm test
 pnpm build:firefox >/dev/null
 if [[ "${1:-}" == "--e2e" ]]; then
   LENS_E2E=1 pnpm build >/dev/null
+  # The test opens a share link on the built website.
+  node ../site/deploy.mjs --dry-run >/dev/null
   pnpm test:e2e
 fi
 pnpm build >/dev/null

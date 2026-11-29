@@ -12,3 +12,7 @@
 /assets/site.*
   ! Cache-Control
   Cache-Control: public, max-age=300
+
+/assets/share.*
+  ! Cache-Control
+  Cache-Control: public, max-age=300

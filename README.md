@@ -24,6 +24,7 @@ cd extension
 pnpm install
 pnpm build                      # .output/chrome-mv3; pnpm build:firefox for Firefox
 pnpm compile && pnpm test       # TypeScript and unit tests
+node ../site/deploy.mjs --dry-run        # builds the website: the end-to-end test opens a share link on it
 LENS_E2E=1 pnpm build && pnpm test:e2e   # real Chromium with the extension and a fixture site
 ```
 
@@ -44,8 +45,10 @@ Lens button. A `LENS_E2E` build grants the fixture sites ahead of time: never in
 ## Website
 
 `site/` is lens.sirv.studio: the landing page, privacy policy, permissions, terms and support (the
-pages the extension stores ask for), and the Remote MCP server (`site/worker/`), on Cloudflare
-Workers. `node site/deploy.mjs` deploys it (`--dry-run` only copies `site/public` to `site/dist`).
+pages the extension stores ask for), the page that opens a share link (`/s/<id>#<key>`; its script
+is `extension/src/viewer`), and the share link and Remote MCP server (`site/worker/`), on Cloudflare
+Workers. `node site/deploy.mjs` builds `site/dist` and deploys it (`--dry-run` only builds). It
+needs `pnpm install` in `extension/` first.
 
 ## Agents
 

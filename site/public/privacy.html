@@ -29,7 +29,7 @@
     <p class="updated">Effective November 29, 2026</p>
 
     <div class="summary-box">
-      <p><strong>In short:</strong> Sirv Lens runs in your browser. What Lens records stays in your browser until you file, export or sync it, and then it goes only where you send it. Lens has no analytics. The publisher receives your data in one case only: when you turn on Remote MCP sync and keep our address for it.</p>
+      <p><strong>In short:</strong> Sirv Lens runs in your browser. What Lens records stays in your browser until you file, export or sync it, and then it goes only where you send it. Lens has no analytics. Our server stores your data in two cases only: a share link that you create, which arrives encrypted so that we cannot read it, and Remote MCP sync, when you turn it on and keep our address for it.</p>
     </div>
 
     <h2>Who we are</h2>
@@ -59,6 +59,7 @@
       <li><strong>Opening a tracker draft.</strong> When you open a Linear or GitHub draft, the title and summary from your review travel in the URL and can appear in browser history. Lens copies longer text to your clipboard for pasting. For Jira Cloud, Lens copies the summary. For Basecamp, Lens fills the draft and starts uploading the files you select before you post the to-do. A replay video includes recorded microphone audio unless you turn it off.</li>
       <li><strong>Filing to VibeQ.</strong> When you press "File to VibeQ", Lens sends the task (title, notes, findings, tags), the structured record, the screenshots and the page recording to the VibeQ address you configured, signed in as you. Before filing, Lens may search that VibeQ for similar tasks. If you choose "Put Sirvant to work", Lens asks your VibeQ to start its agent on the task. VibeQ is run by its own operator under its own terms.</li>
       <li><strong>Exporting.</strong> "Export to Downloads" and "Save evidence ZIP" write the files to your computer. Where they go from there is up to you.</li>
+      <li><strong>Creating a share link.</strong> When you press "Create share link" on a review, Lens packs the review: the title, notes, tags and findings, the words you said, the steps, the network record with the failed requests, the console errors, the screenshots and the page recording. A tab video and recorded audio are not part of it. Lens encrypts the pack in your browser with a new random key (AES-256-GCM) and uploads the encrypted file to our service at <code>lens.sirv.studio</code>, which runs on Cloudflare and stores it for 30 days. The key is the part of the link after the #. A browser does not send that part to a server, so we cannot read the review. Anybody who has the full link can open it, so send it only to people who may see the review. "Stop sharing" deletes the file from our service at once.</li>
       <li><strong>Your AI model, if you set one.</strong> If you enter a key for OpenRouter, Anthropic, OpenAI or Google Gemini in Settings, or the address of a model you run yourself, Lens uses that model to write titles and findings, to split long recordings into tasks and to check for duplicates. Lens sends it text: your transcript, the steps, the page text, the failed requests and your notes. The "Draft the report" action, which you start yourself, also sends up to two screenshots. The request goes from your browser to that provider under your own account and its terms; requests to OpenRouter name Sirv Lens as the app. No audio is sent for these. Without a key or address, nothing is sent.</li>
       <li><strong>Speech in the cloud, if you choose it.</strong> By default a speech model in your browser writes down your voice, and the audio stays there. If you choose Groq or OpenAI for speech in Settings and enter your key, Lens sends the recorded audio to that provider under your own account and its terms.</li>
       <li><strong>Remote MCP sync, if you turn it on.</strong> For coding agents such as Claude Code, Codex and Cursor, you can create a token in Settings and turn on Remote MCP. Lens then uploads each review you create (or the ones you sync by hand, if you turn automatic sync off): the report, the structured record, the screenshots, the network log and the page recording, without files over 8 MB. Unless you enter another address, they go to our service at <code>lens.sirv.studio</code>, which runs on Cloudflare. It stores them under a SHA-256 hash of your token, not under a name or an account, for 90 days after the upload. Anyone who has the token can read them, so keep it private. Agents you gave the token to can read these reviews and change nothing in Lens.</li>
@@ -68,7 +69,7 @@
 
     <h2>What we never do</h2>
     <ul>
-      <li>We receive none of your data, except the reviews you sync to our Remote MCP service. We do not read, use or share those: they exist so that your own agents can read them.</li>
+      <li>We receive none of your data, except the share links you create and the reviews you sync to our Remote MCP service. A share link's review is encrypted and its key never reaches us, so we cannot read it. We do not read, use or share synced reviews: they exist so that your own agents can read them.</li>
       <li>Lens has no account, and contains no analytics, telemetry, crash reporting, advertising or tracking.</li>
       <li>We do not sell, rent, share or transfer user data to anyone, and we do not use it for any purpose unrelated to Lens's single purpose, for advertising, or to determine creditworthiness or for lending.</li>
     </ul>
@@ -82,18 +83,19 @@
       <li>The extension keeps at most the last ten minutes of an allowed tab in memory. It is gone when the tab closes, when you stop collecting on the site, or when you quit the browser.</li>
       <li>Recordings in the extension's storage stay until you delete them in the side panel. When you remove the extension, the browser deletes all of them, with your settings, keys and tokens.</li>
       <li>To stop collection everywhere at once, use "Pause" in the side panel. To revoke a site, remove it in the browser's extension settings.</li>
+      <li>The encrypted file of a share link is deleted from our service 30 days after you create the link, or at once when you press "Stop sharing" on the review.</li>
       <li>A synced review is deleted from our service 90 days after its upload. To delete one sooner, send a <code>DELETE</code> request with your token to <code>https://lens.sirv.studio/api/mcp/reviews/</code> followed by the number of the review, or write to us.</li>
       <li>Tasks you filed stay in your tracker or in VibeQ; delete them there.</li>
     </ul>
 
     <h2>Security</h2>
-    <p>Recordings, settings, keys and tokens are stored in the extension's storage in your browser profile, protected by your operating system account. Lens talks to trackers, AI and speech providers, VibeQ and the Remote MCP service over HTTPS. A model that you run on your own computer can use plain HTTP there. The Remote MCP service keeps a hash of your token, not the token.</p>
+    <p>Recordings, settings, keys and tokens are stored in the extension's storage in your browser profile, protected by your operating system account. Lens talks to trackers, AI and speech providers, VibeQ and the Remote MCP service over HTTPS. A model that you run on your own computer can use plain HTTP there. The Remote MCP service keeps a hash of your token, not the token. A share link is encrypted in your browser before it leaves, and our service keeps a hash of the token that deletes it, not the token.</p>
 
     <h2>Children</h2>
     <p>Lens is a tool for people who build and test websites. It is not directed at children under 16.</p>
 
     <h2>This website</h2>
-    <p>lens.sirv.studio is a static website. It uses no cookies and no analytics. It is hosted by Cloudflare, which processes requests, including IP addresses, to deliver and protect the site and the Remote MCP service.</p>
+    <p>lens.sirv.studio uses no cookies and no analytics. It is hosted by Cloudflare, which processes requests, including IP addresses, to deliver and protect the site, the share links and the Remote MCP service. The service counts how many share links one IP address makes in a minute, to limit abuse. The page that opens a share link decrypts the review in the visitor's browser and loads nothing from the recorded site.</p>
 
     <h2>Changes</h2>
     <p>If this policy changes, the new version appears on this page with a new effective date. A change that lets Lens send data anywhere new will be described here before it ships.</p>

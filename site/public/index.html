@@ -112,6 +112,7 @@
             <p>Your own AI key, or a local model, writes the title and the findings. You check them, then you choose where the task goes.</p>
             <ul>
               <li>Linear, GitHub Issues, Jira Cloud, Basecamp or VibeQ.</li>
+              <li>A share link: anybody opens the replay in a browser, with nothing to install.</li>
               <li>Claude Code, Codex and Cursor, over Remote MCP.</li>
               <li>An evidence ZIP: the report, a Playwright test, the HAR, the screenshots and the replay.</li>
             </ul>
@@ -168,7 +169,7 @@
     <div class="wrap split">
       <div class="split-head">
         <h2 class="section-title" id="privacy-title">Private by default</h2>
-        <p class="section-lede">Lens runs completely in your browser and keeps recordings there. Nothing leaves until you export, file or sync a review.</p>
+        <p class="section-lede">Lens runs completely in your browser and keeps recordings there. Nothing leaves until you export, file, share or sync a review.</p>
         <p class="fine">The details: <a href="/privacy">privacy policy</a> and <a href="/permissions">why Lens asks for each permission</a>.</p>
       </div>
       <dl class="points">
@@ -176,6 +177,7 @@
         <div><dt>Your voice stays local</dt><dd>NVIDIA Parakeet TDT and Whisper run in your browser. Or use your own Groq or OpenAI key.</dd></div>
         <div><dt>Secrets are left out</dt><dd>Passwords, card numbers and private fields are masked. Cookies, headers and tokens are never recorded.</dd></div>
         <div><dt>Replays stay offline</dt><dd>A replay loads nothing from the recorded site unless you ask it to show the site’s images.</dd></div>
+        <div><dt>Share links are encrypted</dt><dd>Lens encrypts a shared review in your browser. The key stays in the link, so our server cannot read the review.</dd></div>
         <div><dt>No tracking</dt><dd>No analytics, no telemetry, no ads. This website does not use cookies either.</dd></div>
       </dl>
     </div>
@@ -204,9 +206,9 @@
         <details><summary>Is Lens free?</summary><p>Yes. Everything runs in your browser at no cost.</p></details>
         <details><summary>Do I need a desktop companion app?</summary><p>No. Since version 0.13 the extension does everything: it stores recordings in your browser, writes down your voice with Parakeet TDT or Whisper, exports the evidence ZIP, drafts reports with your own AI key, and syncs to Remote MCP.</p></details>
         <details><summary>Which browsers work?</summary><p>Chrome, Edge, Brave and Chromium, with network bodies and screenshots after each step. Firefox works too, with request details limited by what Firefox lets extensions see.</p></details>
-        <details><summary>Where do tasks go?</summary><p>File directly to VibeQ, open a draft in Linear or GitHub Issues, copy a summary into Jira Cloud or Basecamp, sync to Remote MCP for Claude Code, Codex and Cursor, or download the evidence ZIP.</p></details>
+        <details><summary>Where do tasks go?</summary><p>File directly to VibeQ, open a draft in Linear or GitHub Issues, copy a summary into Jira Cloud or Basecamp, send a share link that opens the replay in any browser, sync to Remote MCP for Claude Code, Codex and Cursor, or download the evidence ZIP.</p></details>
         <details><summary>Do I need an AI API key?</summary><p>No. With an OpenRouter, Anthropic, OpenAI or Google Gemini key, or a local model such as Ollama or LM Studio, Lens drafts titles and findings and splits long recordings into tasks. Without one you write the title yourself; everything else works.</p></details>
-        <details><summary>Does anything go to Sirv?</summary><p>Only if you turn on Remote MCP sync, which stores the reviews you sync under a hash of your private token, or if you file to VibeQ. See the <a href="/privacy">privacy policy</a>.</p></details>
+        <details><summary>Does anything go to Sirv?</summary><p>Only when you ask for it. A share link stores the review on our server for 30 days, encrypted in your browser, and the server cannot read it. Remote MCP sync stores the reviews you sync under a hash of your private token. You can also file to VibeQ. See the <a href="/privacy">privacy policy</a>.</p></details>
       </div>
     </div>
   </section>

@@ -15,6 +15,7 @@ import type { VoiceNote } from '@/protocol/VoiceNote';
 import { AlertIcon, DoneIcon, DraftIcon, ExportIcon, FileIcon, MaskIcon } from '@/ui/icons';
 import { useDestination } from '@/ui/Destination';
 import { Attachments } from './Attachments';
+import { ShareLink } from './ShareLink';
 import { TrackerDraft } from './TrackerDraft';
 import { Handoff, handoffName, useHandoff } from './Handoff';
 import { Notes } from '../sidepanel/Notes';
@@ -425,6 +426,8 @@ export function Review({ observation: id }: { observation: number }) {
           <SharedEvidence client={client} review={review} />
 
           <Attachments includeVoice={includeVoice} setIncludeVoice={setIncludeVoice} key={review.id} client={client} review={review} />
+
+          <ShareLink key={`share-${review.id}`} review={review.id} />
 
           {suggestion && (
             <section aria-label="Draft report" className="card draft">

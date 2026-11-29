@@ -21,7 +21,7 @@ it stays readable in git history.
 └──────────────────────────────────────────────────────────────┘
         │ only when the person chooses it
         ▼
- Issue tracker · AI provider (own key or local) · Remote MCP (site/worker)
+ Issue tracker · AI provider (own key or local) · Share link and Remote MCP (site/worker)
 ```
 
 - **Collector** (`extension/src/collector`, `entrypoints/background.ts`): reads only sites the
@@ -38,6 +38,13 @@ it stays readable in git history.
 - **Remote MCP** (`engine/mcp-sync.ts`, `site/worker/index.ts`): optional. The extension sends a
   reviewed report to the worker, which keeps it in KV under a hash of the person's token for 90
   days. Coding agents read it over Streamable HTTP MCP with that token.
+- **Share link** (`src/share.ts`, `engine/share.ts`, `src/viewer`, `site/worker/index.ts`): the
+  extension packs a review (the report, `capture-N.lens.json`, the replay, the screenshots), gzips
+  it and encrypts it with a new AES-256-GCM key, and posts the bytes to the worker, which keeps
+  them in KV for 30 days. The link is `/s/<id>#<key>`: the key is never sent to a server.
+  `site/public/share.html` with the script built from `src/viewer` reads the bytes, opens them
+  with the key and shows the replay under a policy that lets the page load nothing from other
+  sites. A delete token, kept in the extension, ends the link.
 
 ## Browsers
 
@@ -50,7 +57,7 @@ it stays readable in git history.
 ## Decisions
 
 1. No program beside the browser: nothing to install, update or register, and no account.
-2. Recordings stay in the browser profile until the person files, exports or syncs a review.
+2. Recordings stay in the browser profile until the person files, exports, shares or syncs a review.
 3. Recording: rrweb first; a tab video (`getDisplayMedia`) for canvas, WebGL and video pages.
 4. The AI model is the person's own key or a local model; without one, the person writes the title.
 5. Updates come from the browser stores.

@@ -47,20 +47,13 @@ export interface SyncedReviewPayload {
   files: Record<string, { contentType: string; encoding: 'utf8' | 'base64'; body: string }>;
 }
 
-/** Uploads a frozen review and its derived files to the remote HTTP MCP Cloudflare Worker. */
-export async function syncReviewToRemoteMcp(reviewId: number): Promise<{ ok: boolean; mcpUrl: string; reviewId: number }> {
-  const cfg = await getRemoteMcpConfig();
-  if (!cfg.token) throw new Error('Generate or paste a Remote MCP token in Settings → Coding agents first.');
-
-  const review = await getReview(reviewId);
-  const filing = await getFilingAttempt(reviewId);
+/** The files of a review's evidence bundle that `keep` lets through, as text or base64 for JSON. */
+export async function reviewFiles(review: Review, keep: (name: string, bytes: number) => boolean): Promise<SyncedReviewPayload['files']> {
   const bundle = await buildReviewBundle(review);
-
   const files: SyncedReviewPayload['files'] = {};
   const decoder = new TextDecoder();
   for (const [name, entry] of bundle.files) {
-    // Keep remote MCP payload lean (skip raw >8 MiB binary WebM; keep screenshots, shots, json, specs, har, timeline, report)
-    if (entry.bytes.byteLength > 8 * 1024 * 1024) continue;
+    if (!keep(name, entry.bytes.byteLength)) continue;
     const isText =
       entry.contentType.startsWith('text/') ||
       entry.contentType.includes('json') ||
@@ -70,6 +63,18 @@ export async function syncReviewToRemoteMcp(reviewId: number): Promise<{ ok: boo
       ? { contentType: entry.contentType, encoding: 'utf8', body: decoder.decode(entry.bytes) }
       : { contentType: entry.contentType, encoding: 'base64', body: bytesToBase64(entry.bytes) };
   }
+  return files;
+}
+
+/** Uploads a frozen review and its derived files to the remote HTTP MCP Cloudflare Worker. */
+export async function syncReviewToRemoteMcp(reviewId: number): Promise<{ ok: boolean; mcpUrl: string; reviewId: number }> {
+  const cfg = await getRemoteMcpConfig();
+  if (!cfg.token) throw new Error('Generate or paste a Remote MCP token in Settings → Coding agents first.');
+
+  const review = await getReview(reviewId);
+  const filing = await getFilingAttempt(reviewId);
+  // Keep remote MCP payload lean (skip raw >8 MiB binary WebM; keep screenshots, shots, json, specs, har, timeline, report)
+  const files = await reviewFiles(review, (_name, bytes) => bytes <= 8 * 1024 * 1024);
 
   const payload: SyncedReviewPayload = {
     review,
