@@ -161,6 +161,9 @@ try {
   await review.getByText(/^View shared evidence/).click();
   await wait(1500);
   await shot(review, 'review');
+  // One of the ways out of a review, for the website: the share link.
+  await review.setViewportSize({ width: 1040, height: 1600 });
+  await review.getByRole('region', { name: 'Share link' }).screenshot({ path: join(out, 'review-send.png') });
 
   await options.bringToFront();
   await options.reload();

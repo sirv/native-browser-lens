@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getRemoteMcpConfig, syncReviewToRemoteMcp, type RemoteMcpConfig } from '@/engine/mcp-sync';
 import type { LensClient } from '@/lens-client';
 import type { HandoffApp } from '@/protocol/HandoffApp';
-import { AlertIcon, DoneIcon } from '@/ui/icons';
+import { AgentIcon, AlertIcon, DoneIcon } from '@/ui/icons';
 import { useStored } from '../sidepanel/Record';
 import { rememberedFolder } from './reviewHelpers';
 
@@ -94,26 +94,25 @@ export function Handoff({ state, review }: { state: HandoffState; review: number
   const configured = Boolean(mcpConfig?.enabled && mcpConfig.token);
 
   return (
-    <section className="card handoff" aria-label="Hand off">
-      <h2>Hand off to a coding agent</h2>
-      <p className="small muted">
-        {configured
-          ? `Sync this review to your Remote HTTP MCP (${mcpConfig!.endpoint}/mcp) and copy the prompt for Claude Code, Codex, or Cursor.`
-          : 'Enable Remote HTTP MCP in Settings so Claude Code, Codex, and Cursor can read this review directly with no desktop app.'}
-      </p>
-      <div className="actions">
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void state.handOff(review)}>
-          {busy ? 'Syncing…' : configured ? 'Sync to Remote MCP & copy prompt' : 'Copy agent prompt'}
-        </button>
+    <section className="row" aria-label="Hand off">
+      <div className="row-text">
+        <h3>Hand off to a coding agent</h3>
+        <p className="small muted">
+          {configured
+            ? `Sync this review to your Remote HTTP MCP (${mcpConfig!.endpoint}/mcp) and copy the prompt for Claude Code, Codex, or Cursor.`
+            : 'Enable Remote HTTP MCP in Settings so Claude Code, Codex, and Cursor can read this review directly with no desktop app.'}
+        </p>
+      </div>
+      <div className="row-actions">
         {!configured && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => void browser.runtime.openOptionsPage()}
-          >
+          <button type="button" className="btn btn-ghost" onClick={() => void browser.runtime.openOptionsPage()}>
             Configure Remote MCP
           </button>
         )}
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void state.handOff(review)}>
+          <AgentIcon />
+          {busy ? 'Syncing…' : configured ? 'Sync and copy prompt' : 'Copy agent prompt'}
+        </button>
       </div>
       {done && (
         <p className="small" role="status" aria-label="Hand-off">

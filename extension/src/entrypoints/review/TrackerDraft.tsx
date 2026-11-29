@@ -115,7 +115,7 @@ export function TrackerDraft({ tracker, address, review, autoOpen = false }: {
         <button type="button" className="btn btn-secondary" onClick={async () => {
           if (await copyField(basecampNotes(review), 'Notes')) setStatus('Notes copied.');
         }}>Copy notes</button>
-        <p>Use Save evidence ZIP under Attachments. It holds the tab video when you recorded one.</p>
+        <p>Use Save evidence ZIP under Evidence files. It holds the tab video when you recorded one.</p>
       </details>}
       {manual && (
         <>

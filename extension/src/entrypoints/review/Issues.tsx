@@ -149,7 +149,7 @@ export function Split({ client, id, onSplit }: { client: LensClient; id: number;
     );
   }
   return (
-    <fieldset className="split card">
+    <fieldset className="split">
       <legend className="label">Move these findings to a new task</legend>
       {open.findings.map((f, i) => (
         <label key={i} className="check">

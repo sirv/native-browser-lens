@@ -35,7 +35,7 @@ export function ReviewedNotes({ review }: { review: FrozenReview }) {
       {findings && findings.length > 0 && (
         <section className="section" aria-label="Report findings">
           <h2>Findings</h2>
-          <ul>{findings.map((finding, i) => <li key={i}>{finding}</li>)}</ul>
+          <ul className="report-findings">{findings.map((finding, i) => <li key={i}>{finding}</li>)}</ul>
         </section>
       )}
       {rest && <p className="notes-text">{rest}</p>}
@@ -133,7 +133,9 @@ export function Running({ text }: { text: string }) {
 export function SharedEvidence({ client, review }: { client: LensClient; review: FrozenReview }) {
   return (
     <details className="card shared-evidence">
-      <summary>View shared evidence ({review.items.length} {review.items.length === 1 ? 'capture' : 'captures'})</summary>
+      <summary>
+        View shared evidence <span className="muted">({review.items.length} {review.items.length === 1 ? 'capture' : 'captures'})</span>
+      </summary>
       <p className="muted small">
         {review.items.every((i) => i.kind === 'session')
           ? 'The steps, your words and notes from the parts you kept, with a test that repeats them. Evidence is redacted.'
@@ -141,7 +143,7 @@ export function SharedEvidence({ client, review }: { client: LensClient; review:
       </p>
       <ol aria-label="Reviewed captures" className="review-list">
         {review.items.map((item, index) => (
-          <li key={item.capture} className="card review-item" data-session={item.kind === 'session' || undefined}>
+          <li key={item.capture} className="review-item" data-session={item.kind === 'session' || undefined}>
             {item.kind !== 'session' && <BlobImage client={client} blob={item.screenshot} alt={`Reviewed capture ${item.capture}`} />}
             <div className="review-side">
               <a className="small url" href={originOf(item.pageUrl) ? item.pageUrl : undefined} target="_blank" rel="noreferrer">

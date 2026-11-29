@@ -94,7 +94,6 @@
   width: auto;
 }
 .steps summary {
-  cursor: pointer;
   width: fit-content;
   font-weight: 500;
 }
@@ -127,37 +126,243 @@
 }
 
 .page.review {
-  max-width: 960px;
+  /* One reading column: the report is text, and its actions sit at the end of each line. */
+  max-width: 800px;
+  gap: 16px;
+  padding-top: 40px;
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
 }
+.review .page-head {
+  gap: 12px;
+}
+.review .page-head h1 {
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.review a.btn {
+  text-decoration: none;
+}
+/* Before the review exists the title is the field in the card: the page only names itself. */
+.review .page-head[data-draft] h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+/* Tags that cannot be removed have no button: the same space on both sides. */
+.review .page-head .tag-chips {
+  gap: 6px;
+}
+.review .page-head .tag-chip {
+  padding: 0 8px;
+}
+
+/* The report as it leaves: its findings read as text. */
+.review .page-head .section {
+  gap: 8px;
+  margin-top: 4px;
+}
+.review .page-head .section h2 {
+  font: 500 12px var(--font-ui);
+  letter-spacing: 0;
+  color: var(--muted-foreground);
+}
+.report-findings {
+  display: grid;
+  gap: 8px;
+  max-width: 72ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.report-findings li {
+  position: relative;
+  padding-left: 18px;
+}
+.report-findings li::before {
+  content: '';
+  position: absolute;
+  top: 0.62em;
+  left: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+
+/* The draft: title, tags, findings and notes in one card, with what the model did at its foot. */
 .review .summary {
   display: grid;
-  gap: 12px;
-  padding: clamp(14px, 3vw, 26px);
+  gap: 14px;
+  padding: 20px 20px 10px;
 }
-.recording-link {
-  justify-self: start;
+.review .notes {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 12px;
 }
-.shared-evidence {
-  padding: 14px;
+.review .notes > * {
+  grid-column: 1 / -1;
 }
-.shared-evidence summary {
-  cursor: pointer;
-  font-weight: 600;
+/* "Saved" sits at the end of the tags line, not on a line of its own. */
+.review .notes > .tag-chips {
+  grid-column: 1;
 }
-.shared-evidence[open] > * + * {
-  margin-top: 12px;
+.review .notes > .notes-head {
+  grid-column: 2;
+  align-self: center;
 }
 .summary .title-input {
   font: 600 22px var(--font-heading);
 }
-.summary-state {
+.summary-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
+  margin: 0 -20px;
+  padding: 10px 20px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.summary-state {
+  flex: 1 1 240px;
   margin: 0;
+}
+.summary-foot fieldset.split {
+  flex: 1 1 100%;
+  padding: 8px 0 6px;
+}
+
+/* A group of ways out: one card, one line each, the action at the end of the line. */
+.group {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.rows {
+  display: grid;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 24px;
+  padding: 14px 16px;
+}
+.row + .row {
+  border-top: 1px solid var(--border-subtle);
+}
+.row-text {
+  display: grid;
+  gap: 3px;
+}
+.row-text :is(h2, h3) {
+  font-size: 14px;
+}
+.row-text p {
+  max-width: 72ch;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.row > :not(.row-text, .row-actions) {
+  grid-column: 1 / -1;
+}
+.row > [role='status']:empty {
+  display: none;
+}
+.share-url {
+  display: flex;
+  gap: 8px;
+}
+.share-url .input {
+  font-family: var(--font-code);
+  font-size: 12px;
+}
+@media (max-width: 620px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row-actions {
+    justify-content: flex-start;
+  }
+}
+
+.share-choice {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+.check-text {
+  display: grid;
+  gap: 2px;
+}
+
+/* The bar holds the destination: the primary button is last, at the end, also when the bar wraps. */
+.action-bar-end {
+  justify-content: flex-end;
+}
+.action-bar-end > .muted:first-child {
+  margin-right: auto;
+}
+
+/* What opens: a chevron that turns, in place of the browser's triangle. */
+.shared-evidence {
+  padding: 14px 16px;
+}
+.shared-evidence > summary,
+.steps > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+}
+.shared-evidence > summary {
+  font: 600 14px var(--font-heading);
+}
+.shared-evidence > summary .muted {
+  font: 400 12px var(--font-ui);
+}
+.shared-evidence > summary::-webkit-details-marker,
+.steps > summary::-webkit-details-marker {
+  display: none;
+}
+.shared-evidence > summary::before,
+.steps > summary::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 2px 2px;
+  border-right: 1.5px solid var(--muted-foreground);
+  border-bottom: 1.5px solid var(--muted-foreground);
+  transform: rotate(-45deg);
+  transition: transform 150ms var(--ease);
+}
+.shared-evidence[open] > summary::before,
+.steps[open] > summary::before {
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shared-evidence > summary::before,
+  .steps > summary::before {
+    transition: none;
+  }
+}
+.shared-evidence[open] > * + * {
+  margin-top: 12px;
+}
+.shared-evidence .review-item {
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border-subtle);
 }
 .notes {
   display: grid;
@@ -186,6 +391,7 @@ fieldset.split {
   gap: 8px;
   padding: 12px;
   border: 0;
+  min-width: 0;
 }
 fieldset.split legend {
   float: left;
@@ -202,17 +408,10 @@ fieldset.split legend {
 
 /* Separate problems: one task each. */
 .issues,
-.handoff,
 .duplicates {
   display: grid;
   gap: 10px;
-  padding: 14px;
-}
-.issues h2,
-.handoff h2,
-.duplicates h2 {
-  margin: 0;
-  font-size: 15px;
+  padding: 16px;
 }
 .issues-head {
   display: grid;
@@ -252,36 +451,6 @@ fieldset.split legend {
   min-width: 0;
 }
 
-/* Hand off: the app, the project folder, the button on one line when there is room. */
-.handoff-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.handoff-form .select {
-  width: auto;
-}
-.handoff-form .input {
-  flex: 1 1 280px;
-  min-width: 0;
-  font-family: var(--font-code);
-  font-size: 13px;
-}
-
-.attachments {
-  display: grid;
-  gap: 8px;
-  padding: 14px;
-}
-.attachment-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.attachments [role=status]:empty {
-  display: none;
-}
 
 .basecamp-files {
   display: flex;

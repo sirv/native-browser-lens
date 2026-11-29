@@ -12,7 +12,7 @@ import type { AgentInfo } from '@/protocol/AgentInfo';
 import type { Agent } from '@/protocol/Agent';
 import type { Suggestion } from '@/protocol/Suggestion';
 import type { VoiceNote } from '@/protocol/VoiceNote';
-import { AlertIcon, DoneIcon, DraftIcon, ExportIcon, FileIcon, MaskIcon } from '@/ui/icons';
+import { AlertIcon, DoneIcon, DraftIcon, FileIcon, LensMark, MaskIcon, PlayIcon } from '@/ui/icons';
 import { useDestination } from '@/ui/Destination';
 import { Attachments } from './Attachments';
 import { ShareLink } from './ShareLink';
@@ -28,7 +28,7 @@ import { BlobImage, ReviewedNotes, Running, SharedEvidence, Steps } from './Evid
 import { Issues, Split } from './Issues';
 import { Duplicates } from './Duplicates';
 import { VoiceTranscriptEditor } from './VoiceTranscriptEditor';
-import { siteOf } from './reviewHelpers';
+import { clock, siteOf } from './reviewHelpers';
 
 /**
  * What leaves the notebook: every capture with its recording, as the edits left it. The daemon freezes the
@@ -42,10 +42,7 @@ export function Review({ observation: id }: { observation: number }) {
   const [typedValues, setTypedValues] = useState(true);
   const [voice, setVoice] = useState<VoiceNote[]>([]);
   const [review, setReview] = useState<FrozenReview | null>(null);
-  // An export, a filing and a running request each belong to one review: a new review starts clean.
-  const [lastExport, setExported] = useState<{ review: number; folder: string } | null>(null);
-  const exported = review && lastExport?.review === review.id ? lastExport.folder : null;
-  const [exporting, setExporting] = useState<number | null>(null);
+  // A filing and a running request each belong to one review: a new review starts clean.
   const [members, setMembers] = useState<Member[] | null>(null);
   const [assignee, setAssignee] = useState('');
   const { settings: destinations, error: destinationError } = useDestination(client);
@@ -376,19 +373,6 @@ export function Review({ observation: id }: { observation: number }) {
     }
   }
 
-  async function exportReview() {
-    if (!review || exporting === review.id) return;
-    setExporting(review.id);
-    try {
-      const done = await client.request({ method: 'exportReview', params: { review: review.id } });
-      setExported({ review: review.id, folder: done.folder });
-    } catch (error) {
-      if (stillShown(review)) setProblem((error as Error).message);
-    } finally {
-      setExporting((current) => (current === review.id ? null : current));
-    }
-  }
-
   if (!observation) {
     return (
       <main className="page review">
@@ -397,6 +381,7 @@ export function Review({ observation: id }: { observation: number }) {
     );
   }
   const readyAgents = agents.filter((a) => a.state === 'ready');
+  const sessions = captures.filter((c) => c.kind === 'session' && c.recording);
   const name = (agent: Agent) => (agent === 'codex' ? 'Codex' : 'Claude');
   // VibeQ never auto-files on review creation so the person can assign, check duplicates and hand off first.
   const quickLabel =
@@ -409,8 +394,8 @@ export function Review({ observation: id }: { observation: number }) {
           : null;
   return (
     <main className="page review">
-      <header className="page-head">
-        <h1>{review ? review.title : 'Review report'}</h1>
+      <header className="page-head" data-draft={review ? undefined : true}>
+        <h1>{review ? review.title : <><LensMark /> Review report</>}</h1>
         {review && <ReviewedNotes review={review} />}
       </header>
 
@@ -425,9 +410,35 @@ export function Review({ observation: id }: { observation: number }) {
         <>
           <SharedEvidence client={client} review={review} />
 
-          <Attachments includeVoice={includeVoice} setIncludeVoice={setIncludeVoice} key={review.id} client={client} review={review} />
-
-          <ShareLink key={`share-${review.id}`} review={review.id} voice={review.voice.length > 0} />
+          <section className="group" aria-label="Send or save">
+            <h2>Send or save</h2>
+            <div className="card rows">
+              <ShareLink key={`share-${review.id}`} review={review.id} voice={review.voice.length > 0} />
+              <Attachments includeVoice={includeVoice} setIncludeVoice={setIncludeVoice} key={review.id} client={client} review={review} />
+              <Handoff state={handoff} review={review.id} />
+              {readyAgents.length > 0 && (
+                <section className="row" aria-label="AI draft">
+                  <div className="row-text">
+                    <h3>Draft the report with AI</h3>
+                    <p className="small muted">
+                      {aiLabel ?? 'Your AI model'} writes a report from the evidence. Nothing is saved until you use it.
+                    </p>
+                  </div>
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => void draft(readyAgents[0]!.agent)}
+                      disabled={drafting !== null}
+                    >
+                      <DraftIcon />
+                      {drafting !== null ? 'Drafting…' : 'Draft report'}
+                    </button>
+                  </div>
+                </section>
+              )}
+            </div>
+          </section>
 
           {suggestion && (
             <section aria-label="Draft report" className="card draft">
@@ -467,12 +478,6 @@ export function Review({ observation: id }: { observation: number }) {
               </span>
             </div>
           )}
-          {exported && (
-            <div role="status" aria-label="Export" className="notice" data-tone="info">
-              <DoneIcon />
-              <span>Exported to {exported}</span>
-            </div>
-          )}
           {problem && (
             <div role="alert" className="notice">
               <AlertIcon />
@@ -480,31 +485,9 @@ export function Review({ observation: id }: { observation: number }) {
             </div>
           )}
           {destination === 'vibeq' && !filing && <Duplicates client={client} id={id} />}
-          <Handoff state={handoff} review={review.id} />
 
-          <footer className="action-bar">
-            {readyAgents.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => void draft(readyAgents[0]!.agent)}
-                disabled={drafting !== null}
-                title={aiLabel ?? undefined}
-              >
-                <DraftIcon />
-                {drafting !== null ? 'Drafting…' : aiLabel ? `Draft report with ${aiLabel.split(' ')[0]}` : 'Draft report with AI'}
-              </button>
-            )}
-            <span className="spacer" />
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={exportReview}
-              disabled={exported !== null || exporting === review.id}
-            >
-              <ExportIcon />
-              {exporting === review.id ? 'Exporting…' : 'Export to Downloads'}
-            </button>
+          {/* The destination alone: the primary button stays at the end of the bar when the bar wraps. */}
+          <footer className="action-bar action-bar-end">
             {destination === 'vibeq' ? <>
               {members && members.length > 0 && (
                 <label className="assign">
@@ -576,26 +559,45 @@ export function Review({ observation: id }: { observation: number }) {
         <>
           <section className="card summary" aria-label="Title and findings">
             <Notes key={notesVersion} client={client} id={id} onSaved={() => {}} flushRef={flushNotes} />
-            <p className="small muted summary-state" role="status" aria-label="Summary">
-              {summary.state === 'running' && <Running text="AI is writing a title and the findings…" />}
-              {summary.state === 'idle' && findingsOff && <>Automatic findings are off in Settings.</>}
-              {summary.state === 'idle' && !findingsOff && waitingForWords && <>The title and findings follow once your words are written down.</>}
-              {summary.state === 'done' && <>{summary.label} wrote the title and the findings. Edit them as you like.</>}
-              {summary.state === 'failed' && <>No title was written: {summary.reason}</>}
+            <div className="summary-foot">
+              <p className="small muted summary-state" role="status" aria-label="Summary">
+                {summary.state === 'running' && <Running text="AI is writing a title and the findings…" />}
+                {summary.state === 'idle' && findingsOff && <>Automatic findings are off in Settings.</>}
+                {summary.state === 'idle' && !findingsOff && waitingForWords && <>The title and findings follow once your words are written down.</>}
+                {summary.state === 'done' && <>{summary.label} wrote the title and the findings. Edit them as you like.</>}
+                {summary.state === 'failed' && <>No title was written: {summary.reason}</>}
+              </p>
               {summary.state !== 'running' && !findingsOff && (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void summarize()}>
                   <DraftIcon /> {summary.state === 'done' ? 'Write them again' : 'Write a title and findings'}
                 </button>
               )}
-            </p>
-            <Split client={client} id={id} onSplit={() => setNotesVersion((v) => v + 1)} />
+              <Split client={client} id={id} onSplit={() => setNotesVersion((v) => v + 1)} />
+            </div>
           </section>
           <Issues client={client} id={id} refresh={notesVersion} />
-          {captures.filter((c) => c.kind === 'session' && c.recording).map((c) => (
-            <a key={c.id} className="recording-link" href={browser.runtime.getURL(`/replay.html?capture=${c.id}`)} target="_blank" rel="noreferrer">
-              Open replay and transcript · {c.pageTitle || c.pageUrl || `Recording ${c.id}`}
-            </a>
-          ))}
+          {sessions.length > 0 && (
+            <section className="card rows" aria-label="Recordings">
+              {sessions.map((c) => (
+                <div key={c.id} className="row">
+                  <div className="row-text">
+                    <h2>{c.pageTitle || `Recording ${c.id}`}</h2>
+                    <p className="small muted num">
+                      {[URL.parse(c.pageUrl)?.host, c.createdAt > c.startedAt && c.startedAt > 0 ? clock(c.createdAt - c.startedAt) : null]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                  <div className="row-actions">
+                    <a className="btn btn-secondary" href={browser.runtime.getURL(`/replay.html?capture=${c.id}`)} target="_blank" rel="noreferrer">
+                      <PlayIcon />
+                      Open replay and transcript
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
           {captures.some((c) => c.kind !== 'session') && (
             <ol aria-label="Captures to review" className="review-list">
               {captures
@@ -646,16 +648,13 @@ export function Review({ observation: id }: { observation: number }) {
               </span>
             </div>
           )}
-          <section className="section">
+          <section className="card share-choice" aria-label="Choose what to share">
             <h2>Choose what to share</h2>
-            <p className="muted small">
-              Nothing leaves your computer until you create the review.
-            </p>
             <label className="check">
               <input type="checkbox" checked={typedValues} onChange={(e) => setTypedValues(e.target.checked)} />
-              <span>
+              <span className="check-text">
                 Include what I typed and the site’s API data
-                <span className="small muted" style={{ display: 'block' }}>
+                <span className="small muted">
                   So an agent can repeat the steps and replay the server. Without it, only failed answers leave, and the
                   shots after your steps stay here. Passwords, card numbers and private fields are always masked.
                 </span>
@@ -668,7 +667,8 @@ export function Review({ observation: id }: { observation: number }) {
               <span>{problem}</span>
             </div>
           )}
-          <footer className="action-bar">
+          <footer className="action-bar action-bar-end">
+            <span className="small muted">Nothing leaves your computer until you create the review.</span>
             <button
               type="button"
               className={quickLabel ? 'btn btn-secondary' : 'btn btn-primary'}

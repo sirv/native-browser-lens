@@ -90,14 +90,15 @@ export function RecordingEditor({
   const [pointer, setPointer] = useState<number | null>(null);
   const [cutting, setCutting] = useState(false);
   const audio = useRef<Map<number, HTMLAudioElement>>(new Map());
-  // The replay fetches nothing from the recorded site unless the person asks for it, for this
-  // capture: then the site sees the visit, and its images can differ from what was recorded.
+  // The replay loads the page's images and styles from the recorded site, so it looks as the page
+  // did: the site sees the visit, and its images can differ from what was recorded. The person
+  // can turn that off for this capture; the replay then fetches nothing from the site.
   const imagesKey = `lens.replay.siteImages.${capture.id}`;
   const [siteImages, setSiteImages] = useState<boolean | null>(null);
   useEffect(() => {
     void browser.storage.local
       .get(imagesKey)
-      .then((found) => setSiteImages(found[imagesKey] === true), () => setSiteImages(false));
+      .then((found) => setSiteImages(found[imagesKey] !== false), () => setSiteImages(true));
   }, [imagesKey]);
   const chooseSiteImages = (on: boolean) => {
     setSiteImages(on);

@@ -10,7 +10,7 @@
 //     saves pictures of that page.
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import worker from '../../site/worker/index.ts';
@@ -211,13 +211,40 @@ try {
   // Create frozen review
   const createBtn = reviewPage.getByRole('button', { name: 'Create review' });
   await createBtn.waitFor({ timeout: 10_000 });
+  const shots = process.env.LENS_E2E_SHOTS;
+  /** Pictures of the review page for a look at its design: a desktop window in both themes, and a phone width. */
+  const reviewShots = async (name) => {
+    for (const [suffix, width, colorScheme] of [['dark', 1032, 'dark'], ['light', 1032, 'light'], ['phone', 400, 'light']]) {
+      await reviewPage.setViewportSize({ width, height: 900 });
+      await reviewPage.emulateMedia({ colorScheme });
+      // The buttons change colour over 120 ms.
+      await reviewPage.waitForTimeout(400);
+      await reviewPage.screenshot({ path: join(shots, `review-${name}-${suffix}.png`), fullPage: true });
+    }
+    await reviewPage.setViewportSize({ width: 1280, height: 900 });
+  };
+  if (shots) {
+    mkdirSync(shots, { recursive: true });
+    // A report as a model writes it: a title, tags and findings in front of the notes.
+    await reviewPage.getByRole('textbox', { name: 'Title' }).fill("Checkout: 'Pay now' answers with HTTP 500");
+    await reviewPage.getByRole('textbox', { name: 'Add a tag' }).fill('checkout');
+    await reviewPage.keyboard.press('Enter');
+    await reviewPage.getByRole('textbox', { name: 'Add a tag' }).fill('payments');
+    await reviewPage.keyboard.press('Enter');
+    await reviewPage.getByRole('textbox', { name: 'Notes' }).fill(
+      'Findings (written by Claude Haiku from the recording; check them):\n- The person pressed Pay now. The page showed Status 500 and no order.\n- POST /api/pay answered with HTTP 500.\n- The console logged: Checkout failed with status 500.',
+    );
+    await reviewPage.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+    await reviewShots('draft');
+  }
   await createBtn.click();
 
   // Verify review froze cleanly and shows Save evidence ZIP + Hand off to a coding agent
   await reviewPage.getByRole('button', { name: 'Save evidence ZIP' }).waitFor({ timeout: 15_000 });
   await reviewPage.getByRole('heading', { name: 'Hand off to a coding agent' }).waitFor({ timeout: 5_000 });
+  if (shots) await reviewShots('frozen');
   await reviewPage.getByText(/View shared evidence/).click();
-  await reviewPage.getByText(/HTTP 500/).waitFor({ timeout: 5_000 });
+  await reviewPage.getByRole('list', { name: /^Findings of capture/ }).getByText(/HTTP 500/).waitFor({ timeout: 5_000 });
   await reviewPage.getByRole('button', { name: 'Save evidence ZIP' }).click();
   await reviewPage.getByText(/Downloaded lens-review-.*-evidence\.zip/).waitFor({ timeout: 10_000 });
 
@@ -270,7 +297,6 @@ try {
   await failure.click();
   await viewer.locator('.share-row[aria-current]').first().waitFor({ timeout: 10_000 });
   await viewer.frameLocator('.rr-player iframe').getByText('Status 500').waitFor({ timeout: 10_000 });
-  const shots = process.env.LENS_E2E_SHOTS;
   if (shots) {
     await viewer.waitForTimeout(1500);
     await viewer.screenshot({ path: join(shots, 'share-desktop.png'), fullPage: true });

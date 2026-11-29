@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { LensClient } from '@/lens-client';
 import type { Review } from '@/protocol/Review';
+import { ExportIcon } from '@/ui/icons';
 
 export function Attachments({
   client,
@@ -32,13 +33,16 @@ export function Attachments({
   }
 
   return (
-    <section className="card attachments" aria-label="Attachments">
-      <h2>Attachments</h2>
-      <p className="small muted">
-        The ZIP contains report.md, the Playwright reproduction test, HAR, screenshots, timeline, and rrweb replay.
-      </p>
-      <div className="attachment-actions">
+    <section className="row" aria-label="Attachments">
+      <div className="row-text">
+        <h3>Evidence files</h3>
+        <p className="small muted">
+          A ZIP with report.md, the Playwright test that repeats your steps, the HAR, the screenshots, the timeline and the replay.
+        </p>
+      </div>
+      <div className="row-actions">
         <button type="button" className="btn btn-secondary" disabled={busy !== null} onClick={() => void save(null)}>
+          <ExportIcon />
           {busy === 'zip' ? 'Saving ZIP…' : 'Save evidence ZIP'}
         </button>
       </div>
