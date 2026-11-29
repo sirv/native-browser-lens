@@ -244,6 +244,13 @@ try {
   await reviewPage.getByRole('button', { name: 'Save evidence ZIP' }).click();
   await reviewPage.getByText(/Downloaded lens-review-.*-evidence\.zip/).waitFor({ timeout: 10_000 });
 
+  // No default destination yet: the created review asks for it in place. A choice saves at once, and the bar
+  // then sends the report there.
+  const destinationForm = reviewPage.getByRole('region', { name: 'Destination' });
+  await destinationForm.getByRole('radio', { name: /^Clipboard/ }).check();
+  await destinationForm.waitFor({ state: 'detached', timeout: 5_000 });
+  await reviewPage.getByRole('button', { name: 'Copy summary' }).waitFor({ timeout: 5_000 });
+
   // 5. Share link. Lens talks to the local website in place of lens.sirv.studio.
   await reviewPage.evaluate(
     (endpoint) =>
