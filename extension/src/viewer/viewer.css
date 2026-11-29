@@ -8,21 +8,50 @@
 .share-meta { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--soft); font-size: 0.9375rem; overflow-wrap: anywhere; }
 .share-tag { padding: 2px 10px; border-radius: 999px; background: var(--blue-wash); color: var(--blue-ink); font-size: 0.8125rem; font-weight: 500; }
 .share-notes { margin-top: 20px; max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; }
-.share-findings { list-style: none; padding: 0; margin-top: 24px; display: grid; gap: 10px; max-width: 84ch; }
-.share-findings li { display: grid; grid-template-columns: 5.4rem minmax(0, 1fr); gap: 12px; align-items: baseline; overflow-wrap: anywhere; }
-.share-kind { justify-self: start; padding: 1px 8px; border-radius: 6px; background: var(--tint-strong); color: var(--ink); font: 600 0.75rem/1.7 var(--body); }
-.share-kind[data-kind='defect'] { background: var(--fail-line); color: var(--fail); }
+/* The findings: one heading and a plain list. A label only on a finding that is not a defect. */
+.share-findings h2 { font: 600 0.8125rem/1.4 var(--body); letter-spacing: 0; color: var(--soft); }
+.share-findings ul { list-style: disc; margin-top: 10px; padding-left: 1.2em; display: grid; gap: 8px; max-width: 78ch; font-size: 1.0625rem; line-height: 1.5; overflow-wrap: anywhere; }
+.share-findings li::marker { color: var(--soft); }
+.share-head .share-findings { margin-top: 28px; }
+.share-kind { margin-right: 8px; padding: 1px 8px; border-radius: 6px; background: var(--tint-strong); color: var(--ink); font: 600 0.75rem/1.7 var(--body); }
 .share-kind[data-kind='praise'] { background: var(--blue-wash); color: var(--blue-ink); }
 
 .share-capture { margin-top: 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-.share-capture > h2 { font-size: 1.5rem; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.share-capture > h2 { order: -2; font-size: 1.5rem; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+/* On a narrow window the findings come before the replay and the list after it. */
+.share-side { display: contents; }
+.share-side .share-findings { order: -1; }
 /* The recorded page and the player's controls are light in both themes. */
 .share-window { border-radius: 14px; overflow: hidden; background: #fff; color: #0e1116; color-scheme: light; box-shadow: var(--shadow-window); }
 .share-window .window-bar span { min-width: 0; }
 .share-stage { display: grid; justify-items: center; background: #f3f4f6; }
 .share-stage > img { width: 100%; }
 .share-stage .rr-player { box-shadow: none; border-radius: 0; float: none; }
-.share-stage .rr-controller { border-radius: 0; }
+.share-window:fullscreen { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; border-radius: 0; }
+.share-window:fullscreen .share-stage { align-content: center; }
+
+/* The controls of the replay, as in the Lens editor: play, the clock, a line with the steps and the
+   failed requests, the speed and full screen. */
+.share-controls { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-top: 1px solid #e4e6ea; background: #fff; }
+.share-play { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--blue); color: var(--on-blue); cursor: pointer; transition: background-color 160ms var(--ease), transform 120ms var(--ease); }
+.share-play:hover { background: var(--blue-hover); }
+.share-play:active { transform: scale(0.95); }
+.share-play svg { width: 20px; height: 20px; }
+.share-clock { flex: none; font: 600 0.9375rem/1 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.share-clock span + span { color: #666d7a; font-weight: 500; }
+.share-track { position: relative; flex: 1; min-width: 80px; height: 28px; border-radius: 6px; cursor: pointer; touch-action: none; }
+.share-track-line, .share-track-played, .share-track-cut { position: absolute; top: 12px; left: 0; height: 4px; border-radius: 2px; }
+.share-track-line { right: 0; background: #e1e4ea; }
+.share-track-played { width: 0; background: var(--blue); }
+.share-track-cut { background: repeating-linear-gradient(135deg, #c9ced8 0 3px, #fff 3px 6px); }
+.share-track i { position: absolute; top: 10px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #7b8291; box-shadow: 0 0 0 2px #fff; }
+.share-track i[data-kind='fail'] { background: #c1121f; }
+.share-knob { position: absolute; top: 6px; left: 0; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 3px #fff, 0 1px 4px rgb(14 23 48 / 40%); pointer-events: none; }
+.share-speed { flex: none; height: 32px; padding: 0 6px; border: 1px solid #dfe2e8; border-radius: 8px; background: #fff; color: inherit; font: 500 0.8125rem var(--body); }
+.share-full { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: #565d6b; cursor: pointer; }
+.share-full:hover { background: #f1f3f6; color: #0e1116; }
+.share-full svg { width: 18px; height: 18px; }
+.share-full[hidden] { display: none; }
 
 .share-timeline { list-style: none; padding: 0; overflow: auto; border-radius: 14px; background: var(--card); box-shadow: var(--shadow-card); }
 .share-timeline li + li { border-top: 1px solid var(--line); }
@@ -47,15 +76,20 @@ button.share-row:focus-visible { outline-offset: -3px; }
 .share-made-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 
 @media (min-width: 1000px) {
-  .share-capture { grid-template-columns: minmax(0, 1fr) 372px; align-items: start; }
+  /* The findings and what happened sit beside the replay. With neither, the replay has the full width. */
+  .share-capture[data-side] { grid-template-columns: minmax(0, 1fr) 372px; align-items: start; }
   .share-capture > h2 { grid-column: 1 / -1; }
-  .share-timeline { position: sticky; top: 88px; max-height: calc(100vh - 112px); }
+  .share-side { position: sticky; top: 88px; display: grid; grid-template-rows: minmax(0, auto) minmax(0, 1fr); gap: 20px; max-height: calc(100vh - 112px); }
+  .share-side > :only-child { grid-row: 1 / -1; }
+  .share-side .share-findings { order: 0; min-height: 0; overflow: auto; }
+  .share-side .share-findings ul { font-size: 0.9375rem; }
+  .share-side .share-timeline { min-height: 0; }
   .share-made { grid-template-columns: minmax(0, 1fr) auto; padding: 40px 44px; column-gap: 48px; }
 }
 @media (max-width: 760px) {
   .share { padding-top: 28px; }
-  .share-findings li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  /* The player's speed buttons do not fit a phone: play, the time line and full screen stay. */
-  .share-stage .rr-controller__btns button:not(:first-child):not(:last-child),
-  .share-stage .rr-controller__btns .switch { display: none; }
+  .share-findings ul { font-size: 1rem; }
+  /* The speed list does not fit a phone: play, the clock, the line and full screen stay. */
+  .share-speed { display: none; }
+  .share-controls { gap: 10px; padding: 10px 12px; }
 }

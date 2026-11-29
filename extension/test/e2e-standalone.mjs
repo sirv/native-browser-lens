@@ -297,6 +297,11 @@ try {
   await failure.click();
   await viewer.locator('.share-row[aria-current]').first().waitFor({ timeout: 10_000 });
   await viewer.frameLocator('.rr-player iframe').getByText('Status 500').waitFor({ timeout: 10_000 });
+  // The controls are the page's own, with a mark for the failed request; the stock ones are gone.
+  const controls = viewer.getByRole('group', { name: 'Replay controls' });
+  await controls.getByRole('slider', { name: 'Position in the recording' }).waitFor({ timeout: 5_000 });
+  if ((await controls.locator('.share-track i[data-kind="fail"]').count()) === 0) throw new Error('The line of the shared replay has no mark for the failed request');
+  if (await viewer.locator('.rr-controller').count()) throw new Error('The stock player controls are on the share page');
   if (shots) {
     await viewer.waitForTimeout(1500);
     await viewer.screenshot({ path: join(shots, 'share-desktop.png'), fullPage: true });
@@ -332,7 +337,7 @@ try {
   await viewer.goto(`${shareOrigin}/s/voicedvoicedvoicedvoic#${voiced.key}`);
   await viewer.reload();
   await viewer.getByText('With the recorded voice').waitFor({ timeout: 15_000 });
-  await viewer.locator('.rr-controller__btns button').first().click();
+  await viewer.getByRole('button', { name: 'Play', exact: true }).click();
   await viewer.waitForFunction(() => document.querySelector('audio')?.currentTime > 0.3, null, { timeout: 10_000 });
   if (errors.length) throw new Error(`The shared page with a voice had errors: ${JSON.stringify(errors)}`);
   kept.delete('share:voicedvoicedvoicedvoic');

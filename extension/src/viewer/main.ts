@@ -65,10 +65,37 @@ function picture(file: { contentType: string; body: string }): string {
   return URL.createObjectURL(new Blob([bytes], { type: file.contentType }));
 }
 
+const SVG = 'http://www.w3.org/2000/svg';
+const PLAY = 'M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z';
+const PAUSE = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z';
+const FULL = 'M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4';
+
+/** One of this page's own icons: a solid shape, or a line. */
+function icon(d: string, solid: boolean): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', d);
+  for (const [name, value] of Object.entries(solid ? { fill: 'currentColor' } : { fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' })) {
+    path.setAttribute(name, value);
+  }
+  svg.append(path);
+  return svg;
+}
+
 interface Replay {
-  /** Plays from a moment, in Unix milliseconds. */
-  seek(at: number): void;
+  /** The first and the last moment of the replay, in Unix milliseconds. */
+  start: number;
+  end: number;
+  /** Goes to a moment, in Unix milliseconds, and plays from it unless `play` is false. */
+  seek(at: number, play?: boolean): void;
   pause(): void;
+  /** Plays or pauses. At the end, it plays again from Record. */
+  toggle(): void;
+  speed(times: number): void;
+  /** Takes the size again: the window changed to or from full screen. */
+  refit(): void;
 }
 
 /**
@@ -87,9 +114,13 @@ function replay(
   const events = offlineEvents(recorded, local) as { type: number; data: { width?: number; height?: number } }[];
   const size = events.find((e) => e.type === 4 && e.data.width && e.data.height)?.data;
   let aspect = size ? size.height! / size.width! : 9 / 16;
-  // As wide as the column, but never taller than the window allows with the controls below it.
+  // As wide as the column, but never so tall that the controls below it leave the first view: the
+  // room is what the window has under the title. In full screen, the address bar of the window and
+  // the controls take the rest.
   const fit = () => {
-    const height = Math.min(stage.clientWidth * aspect, Math.max(260, window.innerHeight - 230));
+    const above = Math.min(stage.getBoundingClientRect().top + window.scrollY, window.innerHeight * 0.45);
+    const room = document.fullscreenElement ? window.innerHeight - 112 : Math.max(260, window.innerHeight - above - 92);
+    const height = Math.min(stage.clientWidth * aspect, room);
     return { width: Math.round(height / aspect), height: Math.round(height) };
   };
   const player = new rrwebPlayer({
@@ -98,6 +129,8 @@ function replay(
       events: events as never,
       ...fit(),
       autoPlay: false,
+      // This page has its own controls (controls(), below): the look of the Lens editor.
+      showController: false,
       // The person can talk while the page is still: with a voice, a still part is not skipped.
       skipInactive: !voiced,
       // A paused frame shows where each CSS animation ends: rrweb stops them at their start.
@@ -119,9 +152,10 @@ function replay(
   });
   new ResizeObserver(resize).observe(stage);
   // The replay starts at the snapshot before the recording; the recording starts at Record.
-  const start = player.getMetaData().startTime;
+  const { startTime: start, endTime: end, totalTime: total } = player.getMetaData();
+  const first = Math.max(0, startedAt - start);
   let playing = false;
-  let offset = Math.max(0, startedAt - start);
+  let offset = first;
   const tick = () => onTick(start + offset, playing, player.getReplayer().config.speed);
   player.addEventListener('ui-update-player-state', (event) => {
     playing = (event as { payload: string }).payload === 'playing';
@@ -132,7 +166,134 @@ function replay(
     tick();
   });
   player.goto(offset, false);
-  return { seek: (at) => player.goto(Math.max(0, at - start), true), pause: () => player.pause() };
+  return {
+    start,
+    end,
+    seek: (at, play = true) => player.goto(Math.min(Math.max(0, at - start), total), play),
+    pause: () => player.pause(),
+    toggle: () => (!playing && offset >= total - 50 ? player.goto(first, true) : player.toggle()),
+    speed: (times) => player.setSpeed(times),
+    refit: resize,
+  };
+}
+
+/**
+ * The controls under a replay, as the Lens editor has them: play, the clock, a line with the steps
+ * and the failed requests, the speed and full screen. Returns what shows a moment on them.
+ */
+function controls(frame: HTMLElement, shown: Replay, startedAt: number, rows: Row[], kept: { from: number; to: number }[]) {
+  const total = Math.max(1, shown.end - startedAt);
+  const part = (ms: number) => `${Math.min(100, Math.max(0, (ms / total) * 100))}%`;
+  const play = h('button', 'share-play', icon(PLAY, true));
+  play.type = 'button';
+  play.setAttribute('aria-label', 'Play');
+  const now = h('span', '', clock(0));
+  const time = h('span', 'share-clock', now, h('span', '', ` / ${clock(total)}`));
+
+  const track = h('div', 'share-track', h('span', 'share-track-line'));
+  // The parts the person cut: the replay goes over them.
+  let edge = startedAt;
+  for (const range of [...kept, { from: shown.end, to: shown.end }]) {
+    if (kept.length && range.from - edge > 200) {
+      const cut = h('span', 'share-track-cut');
+      cut.style.left = part(edge - startedAt);
+      cut.style.width = part(range.from - edge);
+      track.append(cut);
+    }
+    edge = Math.max(edge, range.to);
+  }
+  const played = h('span', 'share-track-played');
+  track.append(played);
+  for (const row of rows) {
+    if (row.kind === 'say') continue;
+    const mark = h('i');
+    mark.dataset.kind = row.kind;
+    mark.title = row.text;
+    mark.style.left = part(row.atMs);
+    track.append(mark);
+  }
+  const knob = h('span', 'share-knob');
+  track.append(knob);
+  track.tabIndex = 0;
+  track.setAttribute('role', 'slider');
+  track.setAttribute('aria-label', 'Position in the recording');
+  track.setAttribute('aria-valuemin', '0');
+  track.setAttribute('aria-valuemax', String(Math.round(total / 1000)));
+
+  const speed = h('select', 'share-speed');
+  speed.setAttribute('aria-label', 'Playback speed');
+  for (const times of [1, 1.5, 2]) {
+    const option = h('option', '', `${times}x`);
+    option.value = String(times);
+    speed.append(option);
+  }
+  speed.addEventListener('change', () => shown.speed(Number(speed.value)));
+
+  const full = h('button', 'share-full', icon(FULL, false));
+  full.type = 'button';
+  full.setAttribute('aria-label', 'Full screen');
+  full.title = 'Full screen';
+  // A phone browser without full screen for a page element has no such button.
+  full.hidden = !document.fullscreenEnabled;
+  full.addEventListener('click', () => void (document.fullscreenElement ? document.exitFullscreen() : frame.requestFullscreen()));
+  document.addEventListener('fullscreenchange', () => shown.refit());
+
+  let at = startedAt;
+  let playing = false;
+  play.addEventListener('click', () => shown.toggle());
+  const toPointer = (event: PointerEvent) => {
+    const box = track.getBoundingClientRect();
+    shown.seek(startedAt + Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * total, playing);
+  };
+  track.addEventListener('pointerdown', (event) => {
+    track.setPointerCapture(event.pointerId);
+    toPointer(event);
+  });
+  track.addEventListener('pointermove', (event) => {
+    if (track.hasPointerCapture(event.pointerId)) toPointer(event);
+  });
+  track.addEventListener('keydown', (event) => {
+    const step = event.shiftKey ? 5000 : 1000;
+    const to = { ArrowLeft: at - step, ArrowRight: at + step, Home: startedAt, End: shown.end }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    shown.seek(Math.min(shown.end, Math.max(startedAt, to)), playing);
+  });
+
+  const bar = h('div', 'share-controls', play, time, track, speed, full);
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Replay controls');
+  frame.append(bar);
+
+  return (moment: number, isPlaying: boolean) => {
+    at = moment;
+    const ms = Math.min(total, Math.max(0, moment - startedAt));
+    now.textContent = clock(ms);
+    played.style.width = knob.style.left = part(ms);
+    track.setAttribute('aria-valuenow', String(Math.round(ms / 1000)));
+    track.setAttribute('aria-valuetext', `${clock(ms)} of ${clock(total)}`);
+    if (isPlaying === playing) return;
+    playing = isPlaying;
+    play.replaceChildren(icon(playing ? PAUSE : PLAY, true));
+    play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  };
+}
+
+/** The findings as one heading and a plain list. Only a finding that is not a defect has a label. */
+function findingsBlock(findings: Map<string, string>): HTMLElement {
+  const list = h('ul');
+  for (const [text, kind] of findings) {
+    const item = h('li', '', text);
+    if (kind === 'praise' || kind === 'question') {
+      const label = h('span', 'share-kind', kind === 'praise' ? 'Works well' : 'Question');
+      label.dataset.kind = kind;
+      item.prepend(label);
+    }
+    list.append(item);
+  }
+  const block = h('section', 'share-findings', h('h2', '', 'Findings'), list);
+  block.setAttribute('aria-label', 'Findings');
+  return block;
 }
 
 function show(shared: SharedReview) {
@@ -157,16 +318,10 @@ function show(shared: SharedReview) {
   for (const { item, lens } of captures) {
     for (const finding of lens?.findings.items ?? item.findings.map((text) => ({ text, kind: 'defect' }))) findings.set(finding.text, finding.kind);
   }
-  if (findings.size) {
-    const list = h('ul', 'share-findings');
-    list.setAttribute('aria-label', 'Findings');
-    for (const [text, kind] of findings) {
-      const label = h('span', 'share-kind', kind === 'praise' ? 'Works well' : kind === 'question' ? 'Question' : 'Defect');
-      label.dataset.kind = kind;
-      list.append(h('li', '', label, h('span', '', text)));
-    }
-    head.append(list);
-  }
+  // One recording: the findings sit beside its replay (below), so the replay is in the first view.
+  // More recordings: the findings are of all of them, and stay under the title.
+  const beside = captures.length === 1 && findings.size > 0;
+  if (findings.size && !beside) head.append(findingsBlock(findings));
 
   const view = document.getElementById('view')!;
   view.replaceChildren(head);
@@ -199,11 +354,13 @@ function show(shared: SharedReview) {
     const stage = h('div', 'share-stage');
     const bar = h('div', 'window-bar', h('i'), h('i'), h('i'), h('span', '', place(item.pageUrl)));
     bar.setAttribute('aria-hidden', 'true');
-    section.append(h('div', 'share-window', bar, stage));
+    const frame = h('div', 'share-window', bar, stage);
+    section.append(frame);
 
     const rows = lens ? rowsOf(lens) : [];
     const buttons: HTMLElement[] = [];
     let shown: Replay | null = null;
+    let paint: ((at: number, playing: boolean) => void) | null = null;
     const recording = files[`capture-${n}.rrweb.json`];
     const screenshot = files[`capture-${n}.png`];
     const startedAt = lens ? Date.parse(lens.capture.startedAt) : item.startedAt;
@@ -211,6 +368,7 @@ function show(shared: SharedReview) {
     view.append(section);
     if (recording) {
       shown = replay(stage, JSON.parse(recording.body), startedAt, local, voices.length > 0, (at, playing, speed) => {
+        paint?.(at, playing);
         const current = rows.findLastIndex((row) => row.atMs <= at - startedAt);
         buttons.forEach((button, index) => (index === current ? button.setAttribute('aria-current', 'step') : button.removeAttribute('aria-current')));
         // A part the person cut plays as if it were not there: the replay goes to the next kept part.
@@ -229,6 +387,8 @@ function show(shared: SharedReview) {
           } else if (!voice.audio.paused) voice.audio.pause();
         }
       });
+      paint = controls(frame, shown, startedAt, rows, item.kept);
+      paint(startedAt, false);
     } else if (screenshot) {
       const image = h('img');
       image.src = picture(screenshot);
@@ -236,6 +396,10 @@ function show(shared: SharedReview) {
       stage.append(image);
     }
 
+    // Beside the replay on a wide window: the findings, then what happened. With neither, the
+    // replay has the full width.
+    const side = h('div', 'share-side');
+    if (beside) side.append(findingsBlock(findings));
     if (rows.length) {
       const list = h('ol', 'share-timeline');
       list.setAttribute('aria-label', 'What happened, in order');
@@ -250,7 +414,11 @@ function show(shared: SharedReview) {
         buttons.push(button);
         list.append(h('li', '', button));
       }
-      section.append(list);
+      side.append(list);
+    }
+    if (side.childElementCount) {
+      section.dataset.side = '';
+      section.append(side);
     }
 
     const shots = (lens?.shots ?? []).filter((shot) => files[shot.file] && !(shot.file === `capture-${n}.png` && !recording));
