@@ -502,7 +502,7 @@
   vertical-align: -2px;
 }
 .record-live {
-  /* After a Stop that could not save, Discard joins Stop: in a narrow panel, the buttons wrap. */
+  /* The time, Mark, Cancel and Stop: in a narrow panel, the buttons wrap. */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -525,6 +525,12 @@
 }
 .record-mark {
   min-width: 5.5em;
+}
+.record-end {
+  /* Cancel and Stop stay together: in a narrow panel they wrap as one. */
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .record-notice {
   flex-basis: 100%;

@@ -105,7 +105,7 @@ export function useStored<T>(key: string, initial: T): [T, (value: T) => void] {
 
 /**
  * Record mode: Record starts a session in this tab (and the microphone, when chosen); Stop saves
- * everything since as one recording and opens it for review.
+ * everything since as one recording and opens it for review; Cancel ends it and saves nothing.
  */
 export function RecordControls({
   client,
@@ -138,11 +138,17 @@ export function RecordControls({
   const spoolFor = useRef<number | null>(null);
   const spoolFailed = useRef(false);
   const running = site?.session ?? null;
-  /** The recording whose Stop failed: it can then be discarded, after a second click to confirm. */
+  /** The recording whose Stop failed: Stop again can still save it. */
   const [failedStop, setFailedStop] = useState<number | null>(null);
+  /** Cancel asks once more before the recording goes: there is no way back. */
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  // A confirmation belongs to one recording in one tab.
+  // A confirmation belongs to one recording in one tab, and to this moment: a click much later starts over.
   useEffect(() => setConfirmDiscard(false), [tabId, running]);
+  useEffect(() => {
+    if (!confirmDiscard) return;
+    const timer = setTimeout(() => setConfirmDiscard(false), 5000);
+    return () => clearTimeout(timer);
+  }, [confirmDiscard]);
   // With the voice on, the speech model must be there to write it down: offer it here, once.
   const [speech, setSpeech] = useState<SpeechStatus | null>(null);
   const downloading = speech?.model.state === 'downloading';
@@ -378,7 +384,7 @@ export function RecordControls({
     }
   }
 
-  /** The way out when Stop cannot save: the recording and its voice go, the tab collects on. */
+  /** Cancel: the recording and its voice go unsaved, and the tab collects on as before Record. */
   async function discard() {
     if (tabId === null || running === null) return;
     if (!confirmDiscard) return setConfirmDiscard(true);
@@ -426,21 +432,27 @@ export function RecordControls({
         >
           {marked ? 'Marked ✓' : 'Mark'}
         </button>
-        {failedStop === running && (
-          <button type="button" className="btn btn-ghost" onClick={() => void discard()} disabled={busy}>
-            {confirmDiscard ? 'Discard it for good' : 'Discard recording'}
+        <span className="record-end">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            title="End the recording without saving it"
+            onClick={() => void discard()}
+            disabled={busy}
+          >
+            {confirmDiscard ? 'Discard it for good' : 'Cancel'}
           </button>
-        )}
-        <button
-          type="button"
-          className="btn btn-danger"
-          title={`Stop and save (${shortcutText('R')})`}
-          onClick={() => void stop()}
-          disabled={busy}
-        >
-          <StopIcon />
-          {busy ? 'Saving…' : failedStop === running ? 'Stop again' : 'Stop'}
-        </button>
+          <button
+            type="button"
+            className="btn btn-danger"
+            title={`Stop and save (${shortcutText('R')})`}
+            onClick={() => void stop()}
+            disabled={busy}
+          >
+            <StopIcon />
+            {busy ? 'Saving…' : failedStop === running ? 'Stop again' : 'Stop'}
+          </button>
+        </span>
         {notice && (
           <span className="small muted record-notice" role="note">
             {notice}

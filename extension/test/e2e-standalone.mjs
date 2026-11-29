@@ -3,7 +3,8 @@
 // against a local failing fixture page, verifying:
 //  1. Sidepanel connects immediately ("Ready · v...") with no companion app or Onboarding nag.
 //  2. Options page renders Voice (WebGPU/WASM + Groq/OpenAI), AI model (BYOK), Remote HTTP MCP, Storage, Privacy.
-//  3. Recording a failing click on the fixture site saves to IndexedDB, opens Review, freezes a Review, and builds a valid ZIP.
+//  3. Cancelling a recording saves nothing.
+//  4. Recording a failing click on the fixture site saves to IndexedDB, opens Review, freezes a Review, and builds a valid ZIP.
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -110,6 +111,30 @@ try {
 
   const recordBtn = panel.getByRole('button', { name: /^Record$/ });
   await recordBtn.waitFor({ timeout: 10_000 });
+
+  // Cancel: a recording that the person cancels is not saved and opens no page.
+  await recordBtn.click();
+  await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+  const pagesBefore = context.pages().length;
+  await panel.getByRole('button', { name: 'Discard it for good' }).click();
+  await recordBtn.waitFor({ timeout: 10_000 });
+  await panel.waitForTimeout(1000);
+  const saved = await panel.evaluate(
+    () =>
+      new Promise((done, fail) => {
+        const open = indexedDB.open('sirv-lens-v1');
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const count = open.result.transaction('captures').objectStore('captures').count();
+          count.onsuccess = () => done(count.result);
+          count.onerror = () => fail(count.error);
+        };
+      }),
+  );
+  if (saved !== 0 || context.pages().length !== pagesBefore) {
+    throw new Error(`A cancelled recording left ${saved} capture(s) and ${context.pages().length - pagesBefore} new page(s)`);
+  }
+
   await recordBtn.click();
   await panel.getByRole('button', { name: /^Stop$/ }).waitFor({ timeout: 10_000 });
 

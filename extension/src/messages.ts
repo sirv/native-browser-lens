@@ -13,7 +13,7 @@ export type BackgroundRequest =
   | { kind: 'stopSession'; tabId: number; video?: RecordedVideoRef | null }
   /** A timestamped marker in the tab's running recording: "here it went wrong". */
   | { kind: 'dropMarker'; tabId: number; label?: string }
-  /** Ends the recording without saving it: the way out when Stop cannot save it. */
+  /** Ends the recording without saving it: Cancel in the side panel. */
   | { kind: 'discardSession'; tabId: number }
   | { kind: 'tabStatus'; tabId: number }
   | { kind: 'projectsChanged' }
