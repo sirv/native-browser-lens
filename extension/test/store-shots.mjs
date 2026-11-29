@@ -88,9 +88,8 @@ try {
   await panel.setViewportSize({ width: 380, height: 640 });
   await panel.goto(`chrome-extension://${id}/sidepanel.html?tab=${tabId}`);
   await panel.getByRole('status', { name: 'Status' }).filter({ hasText: /^Ready/ }).waitFor({ timeout: 20_000 });
-  await panel.getByRole('button', { name: 'Collect evidence on this site' }).click();
-  await panel.getByRole('button', { name: 'Record', exact: true }).click({ timeout: 20_000 });
-  await panel.getByRole('button', { name: /^Stop/ }).waitFor({ timeout: 15_000 });
+  await panel.getByRole('button', { name: 'Record this site' }).click();
+  await panel.getByRole('button', { name: 'Stop and open' }).waitFor({ timeout: 20_000 });
 
   // The session, in step with the voice.
   // The step-N stills are for the promo video: the product, the code typed, the broken page.
@@ -117,7 +116,7 @@ try {
 
   const [replay] = await Promise.all([
     context.waitForEvent('page', { predicate: (p) => p.url().includes('/replay.html') }),
-    panel.getByRole('button', { name: /^Stop/ }).click(),
+    panel.getByRole('button', { name: 'Stop and open' }).click(),
   ]);
   // The store as the recording left it, at the height of the panel beside it.
   await shop.setViewportSize({ width: 1040, height: 760 });
@@ -127,7 +126,9 @@ try {
   await replay.getByRole('region', { name: 'Recording editor' }).waitFor({ timeout: 30_000 });
   const happened = replay.getByRole('region', { name: 'What happened' });
   await happened.getByText(/should stay open/i).waitFor({ timeout: 300_000 });
+  await replay.locator('.view-menu summary').click();
   await replay.getByLabel(/^Show images from the site/).check();
+  await replay.keyboard.press('Escape');
   // The frame where the page breaks, with a drawing and a note on it.
   await happened.getByRole('button', { name: /should stay open/i }).first().click();
   await wait(2500);
@@ -142,7 +143,8 @@ try {
   const draft = replay.getByRole('dialog', { name: 'New note' });
   await draft.getByLabel('Note').fill('The page breaks after Apply Discount');
   await draft.getByRole('button', { name: 'Add note' }).click();
-  await replay.getByRole('status', { name: 'Edits' }).filter({ hasText: /1 note.*Saved/ }).waitFor({ timeout: 15_000 });
+  await replay.getByRole('status', { name: 'Edits' }).filter({ hasText: /1 note/ }).waitFor({ timeout: 15_000 });
+  await replay.getByRole('status', { name: 'Save state' }).filter({ hasText: 'Saved' }).waitFor({ timeout: 15_000 });
   // The replay loads the site's large product pictures.
   await wait(8000);
   await replay.getByRole('region', { name: 'Recording editor' }).screenshot({ path: join(out, 'replay.png') });

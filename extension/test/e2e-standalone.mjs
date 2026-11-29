@@ -1,7 +1,7 @@
 // Standalone Extension-Only End-to-End Test:
 // Launches real Chromium with ONLY the built browser extension (ZERO native binary, ZERO NativeMessagingHosts!)
 // against a local failing fixture page, verifying:
-//  1. Sidepanel connects immediately ("Ready · v...") with no companion app or Onboarding nag.
+//  1. Sidepanel connects immediately ("Ready") with no companion app or Onboarding nag.
 //  2. Options page renders Voice (WebGPU/WASM + Groq/OpenAI), AI model (BYOK), Remote HTTP MCP, Storage, Privacy.
 //  3. Cancelling a recording saves nothing.
 //  4. Recording a failing click on the fixture site saves to IndexedDB, opens Review, freezes a Review, and builds a valid ZIP.
@@ -135,30 +135,22 @@ try {
   }, siteUrl);
   if (!fixtureTabId) throw new Error('Could not resolve fixture tab ID');
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html?tab=${fixtureTabId}`);
-  await panel.getByText(/Ready · v/).waitFor({ timeout: 10_000 });
+  await panel.getByRole('status', { name: 'Status' }).filter({ hasText: /^Ready$/ }).waitFor({ timeout: 10_000 });
   // Ensure no native-app "App not found" text exists
   const bodyText = await panel.locator('body').innerText();
   if (bodyText.includes('App not found') || bodyText.includes('Download Sirv Lens')) {
     throw new Error('Unexpected native-app onboarding text in sidepanel');
   }
 
-  // 4. Add site project and record a session (uncheck mic since CI/test runner has no audio device)
-  const collectBtn = panel.getByRole('button', { name: 'Collect evidence on this site' });
-  await collectBtn.waitFor({ timeout: 10_000 });
-  await collectBtn.click();
-  await panel.getByText('Collecting', { exact: true }).waitFor({ timeout: 10_000 });
-
-  const micToggle = panel.getByRole('checkbox', { name: /microphone|voice/i });
-  if ((await micToggle.count()) > 0 && (await micToggle.isChecked())) {
-    await micToggle.uncheck();
-  }
-
-  const recordBtn = panel.getByRole('button', { name: /^Record$/ });
-  await recordBtn.waitFor({ timeout: 10_000 });
+  // 4. One button allows the site and starts the recording (no voice: the test runner has no audio device)
+  await panel.getByRole('checkbox', { name: /Record my voice/ }).uncheck();
+  await panel.getByRole('button', { name: 'Record this site' }).click();
+  const stopBtn = panel.getByRole('button', { name: 'Stop and open' });
+  await stopBtn.waitFor({ timeout: 10_000 });
+  const recordBtn = panel.getByRole('button', { name: 'Record', exact: true });
 
   // Cancel: a recording that the person cancels is not saved and opens no page.
-  await recordBtn.click();
-  await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await panel.getByRole('button', { name: 'Cancel the recording' }).click();
   const pagesBefore = context.pages().length;
   await panel.getByRole('button', { name: 'Discard it for good' }).click();
   await recordBtn.waitFor({ timeout: 10_000 });
@@ -180,7 +172,7 @@ try {
   }
 
   await recordBtn.click();
-  await panel.getByRole('button', { name: /^Stop$/ }).waitFor({ timeout: 10_000 });
+  await stopBtn.waitFor({ timeout: 10_000 });
 
   // Trigger failing action on fixture site
   await appPage.bringToFront();
@@ -195,7 +187,7 @@ try {
     predicate: (p) => p.url().includes('/replay.html'),
     timeout: 15_000,
   });
-  await panel.getByRole('button', { name: /^Stop$/ }).click();
+  await stopBtn.click();
   const replayPage = await replayPromise;
   await replayPage.waitForLoadState('domcontentloaded');
 
