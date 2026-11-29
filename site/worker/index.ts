@@ -614,7 +614,7 @@ const SHARE_ID = /^[A-Za-z0-9_-]{22}$/;
  * rebuilt copy of someone's page: it may not fetch from that site, run a script or post a form.
  */
 const VIEWER_POLICY =
-  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; " +
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; " +
   "connect-src 'self'; frame-src about: blob: data:; media-src data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 const randomToken = (bytes: number) =>

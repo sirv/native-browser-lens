@@ -427,7 +427,7 @@ export function Review({ observation: id }: { observation: number }) {
 
           <Attachments includeVoice={includeVoice} setIncludeVoice={setIncludeVoice} key={review.id} client={client} review={review} />
 
-          <ShareLink key={`share-${review.id}`} review={review.id} />
+          <ShareLink key={`share-${review.id}`} review={review.id} voice={review.voice.length > 0} />
 
           {suggestion && (
             <section aria-label="Draft report" className="card draft">

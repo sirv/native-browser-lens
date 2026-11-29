@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getShareLink, type ShareLink as Link, shareReview, stopSharing } from '@/engine/share';
 
 /** A link that opens the review in any browser, with no Lens and no account on the other side. */
-export function ShareLink({ review }: { review: number }) {
+export function ShareLink({ review, voice }: { review: number; voice: boolean }) {
   const [link, setLink] = useState<Link | null>(null);
   const [busy, setBusy] = useState<'share' | 'stop' | null>(null);
   const [copied, setCopied] = useState(false);
@@ -22,9 +22,9 @@ export function ShareLink({ review }: { review: number }) {
     setError('');
     setBusy('share');
     try {
-      // Firefox asks the person itself before an extension sends what a website showed.
+      // Firefox asks the person itself before an extension sends what a website showed, and a voice.
       if (import.meta.env.FIREFOX) {
-        const request = { data_collection: ['websiteContent', 'websiteActivity', 'browsingActivity'] };
+        const request = { data_collection: ['websiteContent', 'websiteActivity', 'browsingActivity', ...(voice ? ['personallyIdentifyingInfo'] : [])] };
         if (!(await browser.permissions.request(request as never))) throw new Error('Allow the requested access to make a share link.');
       }
       const made = await shareReview(review);
@@ -57,7 +57,7 @@ export function ShareLink({ review }: { review: number }) {
       {link ? (
         <>
           <p className="small muted">
-            Anybody with this link sees the replay, the steps and the failed requests until {new Date(link.expiresAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}. The key is the part after the #: it is in the link only.
+            Anybody with this link sees the replay{voice ? ' and hears your voice' : ''}, with the steps and the failed requests, until {new Date(link.expiresAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}. The key is the part after the #: it is in the link only.
           </p>
           <input className="input" readOnly aria-label="Share link" value={link.url} onFocus={(e) => e.currentTarget.select()} />
           <div className="attachment-actions">
@@ -75,7 +75,7 @@ export function ShareLink({ review }: { review: number }) {
       ) : (
         <>
           <p className="small muted">
-            Make a link that opens this review in any browser: the replay, the steps, the failed requests and the screenshots. Lens encrypts the review in your browser and stores it on lens.sirv.studio for 30 days. The server cannot read it, because the key stays in the link.
+            Make a link that opens this review in any browser: the replay{voice ? ' with your voice' : ''}, the steps, the failed requests and the screenshots. Lens reads the pictures and styles of the page again and adds them, so the replay looks as the page did. Lens encrypts the review in your browser and stores it on lens.sirv.studio for 30 days. The server cannot read it, because the key stays in the link.
           </p>
           <div className="attachment-actions">
             <button type="button" className="btn btn-secondary" disabled={busy !== null} onClick={() => void share()}>

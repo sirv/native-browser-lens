@@ -3,10 +3,11 @@ import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import worker, { type Env, type KVNamespaceLike } from '../../../site/worker/index';
 import { unseal, type SharedReview } from '@/share';
-import { createCapture, getObservation, putBlob } from './db';
+import { encodeWav } from '@/voice';
+import { addVoiceNote, createCapture, getObservation, patchVoiceNote, putBlob } from './db';
 import { createReview } from './export';
 import { saveRemoteMcpConfig } from './mcp-sync';
-import { getShareLink, shareReview, stopSharing } from './share';
+import { getShareLink, keptVoice, shareReview, stopSharing } from './share';
 
 // The real Worker behind a real local HTTP server: the extension talks to it as it does to lens.sirv.studio.
 let server: Server;
@@ -79,4 +80,74 @@ it('a shared review opens from the link alone, keeps one link, and stops when th
   other.close();
   expect(await getShareLink(review.id)).toBeNull();
   expect((await fetch(`${endpoint}/api/share/${link.id}`)).status).toBe(404);
+});
+
+it('a shared review carries copies of the pictures and of another site\'s style sheet, and the voice of the recording', async () => {
+  await saveRemoteMcpConfig({ endpoint });
+  // The recorded site: one picture, one address that is not a picture, and one that is gone.
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+  const site = createServer((req, res) => {
+    if (req.url === '/pic.png') return void res.writeHead(200, { 'Content-Type': 'image/png' }).end(png);
+    if (req.url === '/css/app.css') return void res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' }).end('b{background:url(../banner.png)}');
+    if (req.url === '/banner.png') return void res.writeHead(200, { 'Content-Type': 'image/png' }).end(png);
+    if (req.url === '/account.html') return void res.writeHead(200, { 'Content-Type': 'text/html' }).end('<p>private</p>');
+    res.writeHead(404).end();
+  });
+  await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve));
+  const shop = `http://127.0.0.1:${(site.address() as { port: number }).port}`;
+  const img = (id: number, src: string) => ({ type: 2, id, tagName: 'img', attributes: { src }, childNodes: [] });
+  const recording = [
+    { type: 4, timestamp: 1000, data: { href: `${shop}/cart`, width: 1280, height: 800 } },
+    {
+      type: 2,
+      timestamp: 1001,
+      data: {
+        node: { type: 0, id: 1, childNodes: [{ type: 2, id: 2, tagName: 'html', attributes: {}, childNodes: [{ type: 2, id: 3, tagName: 'body', attributes: {}, childNodes: [img(4, `${shop}/pic.png`), img(5, `${shop}/account.html`), img(6, `${shop}/gone.png`), { type: 2, id: 7, tagName: 'link', attributes: { rel: 'stylesheet', href: `${shop}/css/app.css` }, childNodes: [] }] }] }] },
+        initialOffset: { left: 0, top: 0 },
+      },
+    },
+  ];
+  const cap = await createCapture({
+    observation: null,
+    pageUrl: `${shop}/cart`,
+    pageTitle: 'Cart',
+    screenshot: '',
+    evidence: { mode: 'deep', events: [], gaps: [], page: null, actions: [], elements: [], dropped: {} },
+    recording: await putBlob(new TextEncoder().encode(JSON.stringify(recording)), 'application/json'),
+    kind: 'session',
+    startedAt: 1000,
+    shots: [],
+  });
+  const wav = new Uint8Array(await encodeWav(new Float32Array(16_000).fill(0.5)).arrayBuffer());
+  const note = await addVoiceNote({ observation: cap.observation, startedAt: 2000, audio: await putBlob(wav, 'audio/wav') });
+  await patchVoiceNote(note.id, { state: 'done', segments: [{ startMs: 0, endMs: 900, text: 'The cart breaks.', corrected: false }] });
+  const obs = await getObservation(cap.observation);
+  const review = await createReview({ observation: obs.id, revision: obs.revision, captures: [cap.id], recordings: [cap.id], typedValues: true, screenshotsChecked: true });
+
+  const link = await shareReview(review.id);
+  site.close();
+  const { hash, pathname } = new URL(link.url);
+  const bytes = new Uint8Array(await (await fetch(`${endpoint}/api/share/${pathname.split('/').pop()}`)).arrayBuffer());
+  const opened = await unseal<SharedReview>(bytes, hash.slice(1));
+
+  // The picture, the sheet, and the picture that only the sheet names; not the page and not what is gone.
+  expect(Object.keys(opened.assets!).sort()).toEqual([`${shop}/banner.png`, `${shop}/css/app.css`, `${shop}/pic.png`]);
+  expect(Buffer.from(opened.assets![`${shop}/css/app.css`]!.body, 'base64').toString()).toBe(`b{background:url("${shop}/banner.png")}`);
+  expect(opened.assets![`${shop}/pic.png`]).toEqual({ contentType: 'image/png', body: Buffer.from(png).toString('base64') });
+  expect(opened.voice).toEqual([{ startedAt: 2000, durationMs: 1000, body: Buffer.from(wav).toString('base64') }]);
+});
+
+it('a voice is silent where the person cut the recording, and is left out when nothing of it is kept', async () => {
+  // Two seconds of sound from 10 s; the person kept only 10.5 s to 11 s.
+  const wav = new Uint8Array(await encodeWav(new Float32Array(32_000).fill(0.5)).arrayBuffer());
+  const cut = keptVoice(wav, 10_000, [{ from: 10_500, to: 11_000 }])!;
+  const loud = (from: number, to: number) => cut.subarray(44 + from * 32, 44 + to * 32).some((byte) => byte !== 0);
+  expect(cut.byteLength).toBe(wav.byteLength);
+  expect(cut.subarray(0, 44)).toEqual(wav.subarray(0, 44));
+  expect(loud(0, 500)).toBe(false);
+  expect(cut.subarray(44 + 500 * 32, 44 + 1000 * 32)).toEqual(wav.subarray(44 + 500 * 32, 44 + 1000 * 32));
+  expect(loud(1000, 2000)).toBe(false);
+
+  expect(keptVoice(wav, 10_000, [{ from: 20_000, to: 30_000 }])).toBeNull();
+  expect(keptVoice(new Uint8Array(100).fill(7), 10_000, [{ from: 0, to: 99_000 }])).toBeNull();
 });

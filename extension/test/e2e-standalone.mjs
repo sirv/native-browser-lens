@@ -14,6 +14,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import worker from '../../site/worker/index.ts';
+import { seal, unseal } from '../src/share.ts';
 
 const extension = resolve(import.meta.dirname, '../.output/chrome-mv3');
 const extensionId = 'cggibhoaigdeemmdlfcncfkmoknndbfd';
@@ -53,10 +54,19 @@ const fixture = createServer((req, res) => {
     res.writeHead(500, { 'content-type': 'application/json' });
     return res.end(JSON.stringify({ error: 'payment_declined' }));
   }
+  // The pictures of the site: an <img> and a CSS background. A share link must carry copies of them.
+  if (req.url === '/logo.svg' || req.url === '/banner.svg') {
+    res.writeHead(200, { 'content-type': 'image/svg+xml' });
+    const fill = req.url === '/logo.svg' ? '#0b55f0' : '#f5c97a';
+    return res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" rx="8" fill="${fill}"/></svg>`);
+  }
   res.writeHead(200, { 'content-type': 'text/html' });
   res.end(`<!doctype html>
-    <html><head><title>Standalone Fixture</title></head>
+    <html><head><title>Standalone Fixture</title>
+    <style>#banner { height: 60px; background: url(/banner.svg) no-repeat; }</style></head>
     <body>
+      <img id="logo" src="/logo.svg" alt="Shop" width="120" height="60">
+      <div id="banner"></div>
       <h1>Checkout</h1>
       <button id="pay" data-testid="pay-now">Pay now</button>
       <p id="status"></p>
@@ -176,7 +186,8 @@ try {
   await appPage.bringToFront();
   await appPage.getByTestId('pay-now').click();
   await appPage.getByText('Status 500').waitFor({ timeout: 5_000 });
-  await appPage.waitForTimeout(500);
+  // Long enough for a voice to play in the shared replay (below).
+  await appPage.waitForTimeout(3000);
 
   // Stop recording and wait for Replay (recording editor) tab to open
   await panel.bringToFront();
@@ -247,6 +258,14 @@ try {
   await viewer.setViewportSize({ width: 1440, height: 900 });
   await viewer.goto(link);
   await viewer.frameLocator('.rr-player iframe').getByRole('heading', { name: 'Checkout' }).waitFor({ timeout: 15_000 });
+  // The pictures of the page are in the replay, as copies that came with the link.
+  const replayed = viewer.frameLocator('.rr-player iframe');
+  await viewer.waitForFunction(() => document.querySelector('.rr-player iframe')?.contentDocument?.querySelector('#logo')?.naturalWidth > 0, null, { timeout: 10_000 });
+  const pictures = await replayed.locator('body').evaluate((body) => ({
+    logo: body.querySelector('#logo').src.split(':')[0],
+    banner: getComputedStyle(body.querySelector('#banner')).backgroundImage.slice(0, 10),
+  }));
+  if (pictures.logo !== 'blob' || !pictures.banner.startsWith('url("blob:')) throw new Error(`The shared replay lacks the page's pictures: ${JSON.stringify(pictures)}`);
   const failure = viewer.getByRole('button', { name: /HTTP 500/ });
   await failure.click();
   await viewer.locator('.share-row[aria-current]').first().waitFor({ timeout: 10_000 });
@@ -264,6 +283,33 @@ try {
     await viewer.screenshot({ path: join(shots, 'share-dark.png'), fullPage: true });
   }
   if (outside.length || errors.length) throw new Error(`The shared page loaded from outside or had errors: ${JSON.stringify({ outside, errors })}`);
+
+  // A review with a voice: the voice plays with the replay. This runner has no microphone, so the
+  // same review gets three seconds of a tone as its voice, and goes to the server as a second link.
+  const opened = await unseal(new Uint8Array([...kept.values()][0].value), link.split('#')[1]);
+  const tone = new DataView(new ArrayBuffer(44 + 16_000 * 3 * 2));
+  [...'RIFF'].forEach((c, i) => tone.setUint8(i, c.charCodeAt(0)));
+  tone.setUint32(4, tone.byteLength - 8, true);
+  [...'WAVEfmt '].forEach((c, i) => tone.setUint8(8 + i, c.charCodeAt(0)));
+  tone.setUint32(16, 16, true);
+  tone.setUint16(20, 1, true);
+  tone.setUint16(22, 1, true);
+  tone.setUint32(24, 16_000, true);
+  tone.setUint32(28, 32_000, true);
+  tone.setUint16(32, 2, true);
+  tone.setUint16(34, 16, true);
+  [...'data'].forEach((c, i) => tone.setUint8(36 + i, c.charCodeAt(0)));
+  tone.setUint32(40, tone.byteLength - 44, true);
+  for (let i = 0; i < 16_000 * 3; i++) tone.setInt16(44 + i * 2, Math.sin(i / 6) * 8000, true);
+  const voiced = await seal({ ...opened, voice: [{ startedAt: opened.review.items[0].startedAt, durationMs: 3000, body: Buffer.from(tone.buffer).toString('base64') }] });
+  kept.set('share:voicedvoicedvoicedvoic', { value: voiced.blob.buffer, metadata: null });
+  await viewer.goto(`${shareOrigin}/s/voicedvoicedvoicedvoic#${voiced.key}`);
+  await viewer.reload();
+  await viewer.getByText('With the recorded voice').waitFor({ timeout: 15_000 });
+  await viewer.locator('.rr-controller__btns button').first().click();
+  await viewer.waitForFunction(() => document.querySelector('audio')?.currentTime > 0.3, null, { timeout: 10_000 });
+  if (errors.length) throw new Error(`The shared page with a voice had errors: ${JSON.stringify(errors)}`);
+  kept.delete('share:voicedvoicedvoicedvoic');
 
   // A link without its key opens nothing, and so does a link that its owner stopped.
   await viewer.goto(`${link.slice(0, -4)}AAAA`);

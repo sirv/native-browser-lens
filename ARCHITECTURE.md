@@ -39,7 +39,9 @@ it stays readable in git history.
   reviewed report to the worker, which keeps it in KV under a hash of the person's token for 90
   days. Coding agents read it over Streamable HTTP MCP with that token.
 - **Share link** (`src/share.ts`, `engine/share.ts`, `src/viewer`, `site/worker/index.ts`): the
-  extension packs a review (the report, `capture-N.lens.json`, the replay, the screenshots), gzips
+  extension packs a review (the report, `capture-N.lens.json`, the replay, the screenshots, the
+  voice with silence in the cut parts, and copies of the pictures, fonts and other sites' style sheets that the replay names,
+  read again from their sites: at most 3 MiB each and 10 MiB in all), gzips
   it and encrypts it with a new AES-256-GCM key, and posts the bytes to the worker, which keeps
   them in KV for 30 days. The link is `/s/<id>#<key>`: the key is never sent to a server.
   `site/public/share.html` with the script built from `src/viewer` reads the bytes, opens them

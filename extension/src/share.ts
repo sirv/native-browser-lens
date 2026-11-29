@@ -43,4 +43,8 @@ export interface SharedReview {
   v: 1;
   review: import('@/protocol/Review').Review;
   files: Record<string, { contentType: string; encoding: 'utf8' | 'base64'; body: string }>;
+  /** Copies of the pictures and fonts of the recorded pages, by address (base64): the replay asks the site for nothing. */
+  assets?: Record<string, { contentType: string; body: string }>;
+  /** The person's voice (WAV, base64), silent where the person cut the recording. */
+  voice?: { startedAt: number; durationMs: number; body: string }[];
 }

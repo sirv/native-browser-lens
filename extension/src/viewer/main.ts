@@ -5,7 +5,7 @@ import rrwebPlayer from 'rrweb-player';
 import 'rrweb-player/dist/style.css';
 import { clock, describeStep } from '@/entrypoints/review/reviewHelpers';
 import type { Action } from '@/protocol/Action';
-import { offlineEvents } from '@/replay-offline';
+import { type LocalAsset, offlineEvents } from '@/replay-offline';
 import { type SharedReview, unseal } from '@/share';
 import './viewer.css';
 
@@ -59,14 +59,32 @@ function rowsOf(lens: LensCapture): Row[] {
   return rows.sort((a, b) => a.atMs - b.atMs);
 }
 
-function picture(file: SharedReview['files'][string]): string {
+/** A blob: address of a file that came base64 in the link: a picture, a font or the voice. */
+function picture(file: { contentType: string; body: string }): string {
   const bytes = Uint8Array.from(atob(file.body), (c) => c.charCodeAt(0));
   return URL.createObjectURL(new Blob([bytes], { type: file.contentType }));
 }
 
-/** The replay in `stage`. Gives a way to go to a moment (ms from Record), and reports the moment it shows. */
-function replay(stage: HTMLElement, recorded: unknown[], startedAt: number, onTime: (atMs: number) => void): (atMs: number) => void {
-  const events = offlineEvents(recorded) as { type: number; data: { width?: number; height?: number } }[];
+interface Replay {
+  /** Plays from a moment, in Unix milliseconds. */
+  seek(at: number): void;
+  pause(): void;
+}
+
+/**
+ * The replay in `stage`, at the moment `startedAt`. `local` gives the copies of the page's pictures
+ * that came with the link. `onTick` gets the moment the replay shows (Unix milliseconds), whether
+ * it plays, and how fast.
+ */
+function replay(
+  stage: HTMLElement,
+  recorded: unknown[],
+  startedAt: number,
+  local: LocalAsset,
+  voiced: boolean,
+  onTick: (at: number, playing: boolean, speed: number) => void,
+): Replay {
+  const events = offlineEvents(recorded, local) as { type: number; data: { width?: number; height?: number } }[];
   const size = events.find((e) => e.type === 4 && e.data.width && e.data.height)?.data;
   let aspect = size ? size.height! / size.width! : 9 / 16;
   // As wide as the column, but never taller than the window allows with the controls below it.
@@ -80,6 +98,8 @@ function replay(stage: HTMLElement, recorded: unknown[], startedAt: number, onTi
       events: events as never,
       ...fit(),
       autoPlay: false,
+      // The person can talk while the page is still: with a voice, a still part is not skipped.
+      skipInactive: !voiced,
       // A paused frame shows where each CSS animation ends: rrweb stops them at their start.
       insertStyleRules: [
         'html.rrweb-paused *, html.rrweb-paused *::before, html.rrweb-paused *::after { animation-duration: 0s !important; animation-delay: 0s !important; }',
@@ -99,10 +119,20 @@ function replay(stage: HTMLElement, recorded: unknown[], startedAt: number, onTi
   });
   new ResizeObserver(resize).observe(stage);
   // The replay starts at the snapshot before the recording; the recording starts at Record.
-  const lead = Math.max(0, startedAt - player.getMetaData().startTime);
-  player.addEventListener('ui-update-current-time', (event) => onTime((event as { payload: number }).payload - lead));
-  player.goto(lead, false);
-  return (atMs) => player.goto(Math.max(0, lead + atMs), true);
+  const start = player.getMetaData().startTime;
+  let playing = false;
+  let offset = Math.max(0, startedAt - start);
+  const tick = () => onTick(start + offset, playing, player.getReplayer().config.speed);
+  player.addEventListener('ui-update-player-state', (event) => {
+    playing = (event as { payload: string }).payload === 'playing';
+    tick();
+  });
+  player.addEventListener('ui-update-current-time', (event) => {
+    offset = (event as { payload: number }).payload;
+    tick();
+  });
+  player.goto(offset, false);
+  return { seek: (at) => player.goto(Math.max(0, at - start), true), pause: () => player.pause() };
 }
 
 function show(shared: SharedReview) {
@@ -117,6 +147,7 @@ function show(shared: SharedReview) {
   const meta = h('p', 'share-meta');
   if (first) meta.append(h('span', '', place(first.item.pageUrl)));
   meta.append(h('span', '', new Date(review.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })));
+  if (shared.voice?.length) meta.append(h('span', '', 'With the recorded voice'));
   for (const tag of review.tags) meta.append(h('span', 'share-tag', tag));
   const head = h('header', 'share-head', h('h1', '', review.title), meta);
   const notes = (first?.lens ? first.lens.notes : review.notes).trim();
@@ -140,6 +171,26 @@ function show(shared: SharedReview) {
   const view = document.getElementById('view')!;
   view.replaceChildren(head);
 
+  // The copies of the pages' pictures and fonts that came with the link, each made once.
+  const copies = new Map<string, string>();
+  const local: LocalAsset = (url, sheet) => {
+    const asset = shared.assets?.[url];
+    // A style sheet is only ever text, and a picture or a font is never a style sheet.
+    if (!asset || Boolean(sheet) !== (asset.contentType === 'text/css')) return undefined;
+    if (sheet) return new TextDecoder().decode(Uint8Array.from(atob(asset.body), (c) => c.charCodeAt(0)));
+    if (!/^(?:image|font)\/|font/.test(asset.contentType)) return undefined;
+    if (!copies.has(url)) copies.set(url, picture(asset));
+    return copies.get(url);
+  };
+  // The voice plays on the replay's clock (below). In the page, so that a test can see it play.
+  const voices = (shared.voice ?? []).map((note) => {
+    const audio = h('audio');
+    audio.src = picture({ contentType: 'audio/wav', body: note.body });
+    audio.preload = 'auto';
+    view.append(audio);
+    return { ...note, audio };
+  });
+
   for (const { item, n, lens } of captures) {
     const section = h('section', 'share-capture');
     section.setAttribute('aria-label', `Recording ${n}`);
@@ -152,15 +203,31 @@ function show(shared: SharedReview) {
 
     const rows = lens ? rowsOf(lens) : [];
     const buttons: HTMLElement[] = [];
-    let goTo: ((atMs: number) => void) | null = null;
+    let shown: Replay | null = null;
     const recording = files[`capture-${n}.rrweb.json`];
     const screenshot = files[`capture-${n}.png`];
+    const startedAt = lens ? Date.parse(lens.capture.startedAt) : item.startedAt;
     // The stage is in the page before the replay starts: the replay takes its width from it.
     view.append(section);
     if (recording) {
-      goTo = replay(stage, JSON.parse(recording.body), lens ? Date.parse(lens.capture.startedAt) : item.startedAt, (atMs) => {
-        const current = rows.findLastIndex((row) => row.atMs <= atMs);
+      shown = replay(stage, JSON.parse(recording.body), startedAt, local, voices.length > 0, (at, playing, speed) => {
+        const current = rows.findLastIndex((row) => row.atMs <= at - startedAt);
         buttons.forEach((button, index) => (index === current ? button.setAttribute('aria-current', 'step') : button.removeAttribute('aria-current')));
+        // A part the person cut plays as if it were not there: the replay goes to the next kept part.
+        if (playing && item.kept.length && !item.kept.some((range) => at >= range.from && at < range.to)) {
+          const next = item.kept.find((range) => range.from > at);
+          if (next) shown?.seek(next.from + 1);
+          else shown?.pause();
+          return;
+        }
+        for (const voice of voices) {
+          const offset = (at - voice.startedAt) / 1000;
+          if (playing && offset >= 0 && offset < voice.durationMs / 1000) {
+            voice.audio.playbackRate = Math.min(speed, 8);
+            if (Math.abs(voice.audio.currentTime - offset) > 0.3 * speed) voice.audio.currentTime = offset;
+            if (voice.audio.paused) void voice.audio.play().catch(() => {});
+          } else if (!voice.audio.paused) voice.audio.pause();
+        }
       });
     } else if (screenshot) {
       const image = h('img');
@@ -174,11 +241,11 @@ function show(shared: SharedReview) {
       list.setAttribute('aria-label', 'What happened, in order');
       for (const row of rows) {
         const time = h('time', '', clock(row.atMs));
-        const button = goTo ? h('button', 'share-row', time, h('span', '', row.text)) : h('div', 'share-row', time, h('span', '', row.text));
+        const button = shown ? h('button', 'share-row', time, h('span', '', row.text)) : h('div', 'share-row', time, h('span', '', row.text));
         button.dataset.kind = row.kind;
-        if (goTo) {
+        if (shown) {
           (button as HTMLButtonElement).type = 'button';
-          button.addEventListener('click', () => goTo!(row.atMs));
+          button.addEventListener('click', () => shown!.seek(startedAt + row.atMs));
         }
         buttons.push(button);
         list.append(h('li', '', button));

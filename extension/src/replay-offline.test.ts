@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { OFFLINE_POLICY, offlineCss, offlineEvents } from './replay-offline';
+import { OFFLINE_POLICY, absoluteCss, cssAssets, offlineCss, offlineEvents, replayAssets } from './replay-offline';
 
 const BLANK = /^data:image\/gif;base64,/;
 
@@ -126,4 +126,67 @@ it('reads text as CSS again once it moves into a style or is removed', () => {
     { type: 3, data: { source: 0, texts: [{ id: 5, value: 'b{background:url(https://x.test/b.png)}' }] } },
   ]) as { data: { texts: { value: string }[] } }[];
   expect(moved!.data.texts[0]!.value).toBe('b{background:none}');
+});
+
+// A share link carries copies of the page's pictures: the replay shows them and still fetches nothing.
+const page = (body: unknown[]) => ({
+  type: 2,
+  data: { node: { type: 0, id: 1, childNodes: [{ type: 2, id: 2, tagName: 'html', attributes: {}, childNodes: [{ type: 2, id: 3, tagName: 'body', attributes: {}, childNodes: body }] }] } },
+});
+const bodyOf = (event: unknown) =>
+  (event as { data: { node: { childNodes: { childNodes: { tagName: string; childNodes: { attributes: Record<string, unknown> }[] }[] }[] } } }).data.node.childNodes[0]!.childNodes.find(
+    (n) => n.tagName === 'body',
+  )!.childNodes;
+
+it('a replay with copies shows the copies, and blanks only what has no copy', () => {
+  const copies: Record<string, string> = { 'https://x.test/a.png': 'blob:a', 'https://x.test/bg.png': 'blob:bg', 'https://x.test/small.png': 'blob:small', 'https://x.test/mid.png': 'blob:mid' };
+  const sheets: Record<string, string> = { 'https://cdn.test/app.css': 'a{background:url("https://x.test/bg.png")} b{background:url("https://x.test/none.png")}' };
+  const [snapshot] = offlineEvents(
+    [
+      page([
+        { type: 2, id: 10, tagName: 'img', attributes: { src: 'https://x.test/a.png', srcset: 'https://x.test/a2.png 2x' }, childNodes: [] },
+        { type: 2, id: 11, tagName: 'img', attributes: { src: 'https://x.test/gone.png' }, childNodes: [] },
+        { type: 2, id: 12, tagName: 'div', attributes: { style: 'background:url("https://x.test/bg.png")' }, childNodes: [] },
+        // The browser showed a picture of the srcset, not the small src: the replay shows one of 800 pixels or more.
+        { type: 2, id: 13, tagName: 'img', attributes: { src: 'https://x.test/small.png', srcset: 'https://x.test/tiny.png 400w, https://x.test/mid.png 1000w, https://x.test/huge.png 3000w' }, childNodes: [] },
+        { type: 2, id: 14, tagName: 'iframe', attributes: { src: 'https://x.test/a.png' }, childNodes: [] },
+        // A style sheet of another site: the recording has its address only.
+        { type: 2, id: 15, tagName: 'link', attributes: { rel: 'stylesheet', href: 'https://cdn.test/app.css' }, childNodes: [] },
+        { type: 2, id: 16, tagName: 'link', attributes: { rel: 'stylesheet', href: 'https://cdn.test/gone.css' }, childNodes: [] },
+      ]),
+    ],
+    (url, sheet) => (sheet ? sheets[url] : copies[url]),
+  );
+  const [kept, gone, styled, fromSet, frame, sheet, noSheet] = bodyOf(snapshot).map((n) => n.attributes);
+  expect(kept).toEqual({ src: 'blob:a' });
+  expect(gone!.src).toMatch(BLANK);
+  expect(styled!.style).toBe('background:url("blob:bg")');
+  expect(fromSet).toEqual({ src: 'blob:mid' });
+  expect(frame!.src).toBe('about:blank');
+  expect(sheet).toEqual({ rel: 'stylesheet', _cssText: 'a{background:url("blob:bg")} b{background:none}' });
+  expect(noSheet).toEqual({ rel: 'stylesheet' });
+});
+
+it('lists what a replay needs copies of: each once, nothing local, no frames and no links to pages', () => {
+  expect(
+    replayAssets([
+      page([
+        { type: 2, id: 10, tagName: 'img', attributes: { src: 'https://x.test/a.png', srcset: 'https://x.test/a2.png 2x' }, childNodes: [] },
+        { type: 2, id: 11, tagName: 'img', attributes: { src: 'https://x.test/a.png' }, childNodes: [] },
+        { type: 2, id: 12, tagName: 'div', attributes: { style: 'background:url(https://x.test/bg.png)' }, childNodes: [] },
+        { type: 2, id: 13, tagName: 'img', attributes: { src: 'data:image/png;base64,AA' }, childNodes: [] },
+        { type: 2, id: 14, tagName: 'iframe', attributes: { src: 'https://x.test/frame.html' }, childNodes: [] },
+        { type: 2, id: 15, tagName: 'a', attributes: { href: 'https://x.test/next' }, childNodes: [] },
+        { type: 2, id: 16, tagName: 'link', attributes: { rel: 'stylesheet', href: 'https://cdn.test/app.css' }, childNodes: [] },
+        { type: 2, id: 17, tagName: 'link', attributes: { rel: 'stylesheet', href: 'https://x.test/own.css', _cssText: 'a{color:red}' }, childNodes: [] },
+        { type: 2, id: 18, tagName: 'link', attributes: { rel: 'icon', href: 'https://x.test/favicon.svg' }, childNodes: [] },
+      ]),
+    ]),
+  ).toEqual({ files: ['https://x.test/a.png', 'https://x.test/a2.png', 'https://x.test/bg.png'], sheets: ['https://cdn.test/app.css'] });
+});
+
+it('a copied style sheet names its pictures and fonts by their full address', () => {
+  const css = absoluteCss('a{background:url(../img/a.png)} @font-face{src:url("/f/x.woff2")} b{background:url(data:image/png;base64,AA)}', 'https://cdn.test/assets/css/app.css');
+  expect(css).toBe('a{background:url("https://cdn.test/assets/img/a.png")} @font-face{src:url("https://cdn.test/f/x.woff2")} b{background:url(data:image/png;base64,AA)}');
+  expect(cssAssets(css)).toEqual(['https://cdn.test/assets/img/a.png', 'https://cdn.test/f/x.woff2']);
 });
