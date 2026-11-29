@@ -11,6 +11,15 @@ words come from the in-browser speech model and the title from Claude Haiku thro
 `scripts/lens-local-proxy.mjs`.
 Make them again: `cd extension && pnpm build && node test/store-shots.mjs <folder> && node test/store-frames.mjs <folder>`.
 
+Both stores show the same five images. When they change, replace them in the Chrome Web Store
+(Store listing) and in Firefox Add-ons (Edit product page > Images). Firefox wants a caption for each:
+
+1. Record a bug with your voice: use the site and say what is wrong
+2. Replay it with your words: your voice, your steps and the network errors on one timeline
+3. A draft report from your recording: your own AI model writes the title and findings
+4. File a task that an agent can reproduce: Linear, GitHub Issues, Jira, Basecamp or an evidence ZIP
+5. Private by default: recordings and your voice stay in your browser
+
 ## Name and summary
 
 - Name: Sirv Lens
@@ -76,3 +85,41 @@ Data usage (handled in the user's browser, sent only where the user files): Webs
 The extension needs no companion app since 0.13. To test: load the add-on, open its sidebar on any http(s) site, choose "Collect evidence on this site", then Record and Stop. The recording opens for review.
 
 Source: the package is built with WXT (Vite) from the attached source archive; see BUILD.md in it (`pnpm install --frozen-lockfile && pnpm zip:firefox`). The `<all_urls>` optional permission is requested only because Firefox allows tab screenshots (tabs.captureVisibleTab) only with it; Lens still records only the sites the user adds. Basecamp draft sharing requests optional Firefox data permissions for the selected review content and URLs, recorded interactions in attachments, and microphone audio when included.
+
+## Firefox: description
+
+Firefox Add-ons has its own summary and description (Edit product page > Describe Add-on; some
+Markdown works). Summary: the manifest description above. It differs from the Chrome text: it says
+"sidebar" and "add-on", names the Firefox limits, and names no replay MP4 (the extension cannot
+render one).
+
+Lens turns "this looks broken" into a task that a developer or a coding agent can reproduce.
+
+Open the Lens sidebar on the site you test, press Record and talk. Lens keeps your clicks, keys and page changes, the network and the console, and your voice. Press Stop and Lens opens the recording: a replay of the page with your words, written down in your browser.
+
+- Trim and cut, draw on the page, highlight an element, and black out anything private.
+- With your own AI key or a local model (optional), Lens writes the title and findings and splits a long recording into one task per problem.
+- Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP. You post the to-do when ready.
+- Save the evidence as a ZIP: the report, a Playwright test that repeats your steps, the network log (HAR), the screenshots and the replay.
+- Coding agents read reviewed recordings over MCP (optional).
+
+**Runs completely in your browser**
+
+- No companion app and no account. Install the add-on and press Record.
+- A speech model in the browser writes down your voice. It downloads once (about 650 MB; smaller models are in Settings). You can use a cloud speech service with your own key instead.
+- The AI model is yours: connect your own API key, or a local model that runs on your computer.
+
+**On Firefox**
+
+- Firefox shows extensions fewer request details than Chromium browsers do.
+- Firefox takes screenshots only with access to all sites. Lens asks once, and the grant is optional. Without it, a recording has its replay but no screenshots.
+
+**Private by default**
+
+- Lens reads a site only after you allow it, one site at a time.
+- Recordings and your voice stay in your browser until you file or export them.
+- Passwords, card numbers and private fields are masked. Cookies, request headers and tokens are never recorded.
+- No analytics and no tracking. Lens sends data only where you choose: your tracker, your AI provider, and the Lens MCP service when you sync a review for a coding agent.
+
+Why each permission: https://lens.sirv.studio/permissions
+Privacy policy: https://lens.sirv.studio/privacy
