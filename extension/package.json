@@ -1,6 +1,6 @@
 {
   "name": "sirv-lens-extension",
-  "version": "0.13.7",
+  "version": "0.13.8",
   "private": true,
   "description": "Sirv Lens browser extension",
   "type": "module",
@@ -13,7 +13,7 @@
     "zip:firefox": "wxt zip -b firefox",
     "compile": "tsc --noEmit",
     "postinstall": "wxt prepare",
-    "test:e2e": "node test/e2e.mjs",
+    "test:e2e": "node test/e2e-standalone.mjs",
     "test": "vitest run"
   },
   "dependencies": {
