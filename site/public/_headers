@@ -8,6 +8,11 @@
 /assets/*
   Cache-Control: public, max-age=86400
 
+# The stylesheet and the script keep their names when they change: a short cache.
+/assets/site.*
+  ! Cache-Control
+  Cache-Control: public, max-age=300
+
 /download/*
   Content-Disposition: attachment
   Cache-Control: public, max-age=300

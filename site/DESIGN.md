@@ -42,6 +42,7 @@ Everything shows one real recording on hydrogen.shop (Shopify's Hydrogen demo st
 
 - Product images: `sh site/shots.sh <folder>`.
 - og.png: `node site/og.mjs`.
-- The film (`promo.mp4`, 24 s; `promo.jpg` is its frame at 7.6 s): a second real recording of the same bug,
+- Browsers keep `/assets/` files for a day, so a changed film or image gets a new file name.
+- The film (`film-3.mp4`, 24 s; `film-3.jpg` is its frame at 7.6 s): a second real recording of the same bug,
   captured as screen footage with a tester voice from ElevenLabs; music by ElevenLabs.
 - Fonts and their licence: copies of `extension/public/fonts/`.
