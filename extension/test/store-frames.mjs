@@ -9,7 +9,7 @@ const dir = resolve(process.argv[2] ?? 'store-shots');
 const root = resolve(import.meta.dirname, '../..');
 const store = join(root, 'site', 'store');
 const f = (name) => pathToFileURL(join(dir, name)).href;
-const font = pathToFileURL(join(root, 'site/public/assets/libre-franklin-latin-wght.woff2')).href;
+const font = pathToFileURL(join(root, 'extension/public/fonts/outfit-latin-400-700.woff2')).href;
 const img = (name, width) => `<img src="${f(name)}" width="${width}">`;
 // Each window is whole in the image: a shot taller than 624 px is cut there, with a fade when
 // the page goes on below (the settings).
@@ -21,9 +21,9 @@ const shots = [
   ['5-private', 'Private by default', 'Recordings and your voice stay in your browser.', 'Sirv Lens · Settings', img('settings.png', 1092), 'fade'],
 ];
 const page = (title, sub, url, body, fade = '') => `<!doctype html><html><head><style>
-@font-face{font-family:'Libre Franklin';src:url('${font}');font-weight:100 900}
+@font-face{font-family:'Outfit';src:url('${font}');font-weight:400 700}
 *{box-sizing:border-box}
-body{margin:0;width:1280px;height:800px;overflow:hidden;padding:36px 56px 0;background:oklch(0.985 0.004 258);color:oklch(0.2 0.03 262);font-family:'Libre Franklin',system-ui,sans-serif}
+body{margin:0;width:1280px;height:800px;overflow:hidden;padding:36px 56px 0;background:oklch(0.985 0.004 258);color:oklch(0.2 0.03 262);font-family:'Outfit',system-ui,sans-serif}
 header{display:flex;align-items:baseline;gap:18px;height:48px;margin-bottom:20px;white-space:nowrap}
 h1{margin:0;font-size:36px;font-weight:800;letter-spacing:-0.02em}
 p{margin:0;font-size:19px;color:oklch(0.42 0.03 262)}

@@ -1,48 +1,45 @@
 # lens.sirv.studio — design
 
-The site is the record of one bug, kept like a certified transcript: numbered lines, speakers,
-exhibits, redactions. The app keeps Sirv's sid-kit look; the site shares only its blue and icon.
+The site has the look of the Lens app itself: white, Outfit headings, Inter text, Sirv blue. The
+product is shown in a browser window on a tinted stage, with what Lens kept floating around it.
 
-## Tokens (site/public/assets/site.css, `:root`)
+## Tokens (site/public/assets/site.css, `:root`; a dark block follows them)
 
-| Token | Light | Dark | Job |
-| --- | --- | --- | --- |
-| `--paper` | oklch(0.985 0.004 258) | oklch(0.17 0.018 262) | page ground |
-| `--sheet` | oklch(1 0 0) | oklch(0.205 0.02 262) | the transcript sheet, download boxes |
-| `--ink` / `--ink-soft` | 0.2 / 0.42 L | 0.95 / 0.77 L | text, secondary text |
-| `--rule` / `--rule-strong` | hairlines | hairlines | section rules, sheet and shot edges |
-| `--blue` | oklch(0.51 0.25 258) | oklch(0.53 0.22 259) | actions, exhibit stickers (white text ≥4.5:1) |
-| `--blue-ink` | blue as text | blue as text | links, "You said", Q./A. |
-| `--fail` | red | red | failures only (HTTP 500) |
-| `--band*` | ink band | deeper ink | the one dark band: what an agent gets |
-| `--line` | 1.75rem | | the line pitch; section spacing is a multiple of it |
+| Token | Job |
+| --- | --- |
+| `--bg`, `--card` | page ground; buttons, chips and boxes on it |
+| `--ink`, `--soft` | text, secondary text |
+| `--line` | hairlines between rows |
+| `--tint`, `--tint-strong` | the stage behind a product screen, the hero glow |
+| `--blue`, `--blue-hover` | actions and the install panel |
+| `--blue-ink`, `--blue-wash` | blue as text; step numbers and the summary box |
+| `--fail` | failures only (HTTP 500) |
+| `--band*` | the one dark panel: what an agent gets |
+| `--shadow-window`, `--shadow-card` | the two elevations: a product window, a floating chip |
 
 ## Type
 
-- Libre Franklin (variable, self-hosted): headings 780–800 with -0.02em tracking, prose 400.
-- Courier Prime (self-hosted): transcript lines, times, speakers, exhibit marks, code. Never for prose.
+- Outfit 650 (self-hosted, from the extension): headings, tight tracking.
+- Inter (self-hosted, from the extension): text and controls.
+- System monospace: requests, the record excerpt, code.
 
 ## Rules
 
-- Paper or ink: no gray card fills and no soft shadows. Edges are 1px hairlines, radii 3–6px.
-- Product captures are exhibits: a hairline frame and a blue sticker. `Exhibit A` is the film,
-  `B` to `E` are the screens of the same recording.
-- The headline runs across the page like a case caption; the pitch and the sheet sit under it.
-- The three stations (Record, Review, File) are numbered in a gutter behind a double rule, like the
-  lines of the sheet.
-- The visitor's browser is the solid install box; the other is dashed.
-- One motion: the hero lines type in once, in order. Reduced motion shows them at once.
-- No eyebrows above headings; the Q./A. marks in Questions are the transcript's own form.
+- One blue. Red only for a failure. No second accent.
+- A product screen is a real capture, never a drawing. It sits in `.window` (hero) or on `.art`.
+  Crop it so its text stays readable; let it bleed off the stage edge.
+- The hero chips are real values of the recording: what was said, the step, the failed request.
+- One dark panel (agents) and one blue panel (install) per page. Other sections are plain.
+- No eyebrows above headings, no icon cards.
+- Motion: the hero window rises once and the chips appear in order; the voice bars move. Reduced
+  motion shows all of it at once.
+- The install panel gives the visitor's browser the white button (`site.js`).
 
 ## Sources
 
 Everything shows one real recording on hydrogen.shop (Shopify's Hydrogen demo store), made by
-`extension/test/store-shots.mjs <folder>`. The sheet lines and the record excerpt are its real values.
+`extension/test/store-shots.mjs <folder>`. The chips and the record excerpt are its real values.
 
-- Exhibits B to E, from that folder:
-  `magick step-2-site.png \( -size 2x1280 xc:'#d5d8de' \) step-2-panel.png +append -quality 88 shot-record.webp`,
-  `magick replay.png -crop 2784x1560+0+0 +repage -quality 88 shot-replay.webp`,
-  `magick review-draft.png -quality 88 shot-review.webp`, `magick review.png -quality 88 shot-file.webp`.
-- Exhibit A (`promo.mp4`, `promo.jpg`): the 22-second film, built from the same stills; music by
-  ElevenLabs.
+- Product images: `sh site/shots.sh <folder>`.
 - og.png: `node site/og.mjs`.
+- Fonts and their licence: copies of `extension/public/fonts/`.

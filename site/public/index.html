@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sirv Lens: record the bug, say what's wrong, hand it to an agent</title>
 <meta name="description" content="Lens records your browser session with your voice and turns it into a task with the exact steps, network failures, console errors and a replay, ready to file and for a coding agent to reproduce.">
-<meta name="theme-color" content="#f9fafc" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#11141c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-<link rel="preload" href="/assets/libre-franklin-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/outfit-latin-400-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/inter-latin-400-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css">
 <meta property="og:title" content="Sirv Lens">
 <meta property="og:description" content="Record the bug, say what's wrong, hand it to an agent.">
@@ -21,9 +22,8 @@
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="28" height="28">Sirv Lens</a>
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="30" height="30">Sirv Lens</a>
     <nav aria-label="Main">
-      <a href="#film">Film</a>
       <a href="#how">How it works</a>
       <a href="#agents">For agents</a>
       <a href="#privacy">Privacy</a>
@@ -36,134 +36,109 @@
 <main id="main">
   <section class="hero">
     <div class="wrap">
-      <h1><span>Show the bug. Say what's wrong.</span> <span>Hand it to an&nbsp;agent.</span></h1>
-      <div class="hero-grid">
-        <div class="hero-copy">
-          <p class="lede">Lens records your browser session with your voice. It keeps what you did, what the page did and what you said on one clock, and turns it into a task that a developer or a coding agent can reproduce.</p>
-          <div class="actions">
-            <a class="btn btn-primary btn-lg" href="https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg">Add to Chrome</a>
-            <a class="btn btn-line btn-lg" href="#film">Watch the 22-second film</a>
-          </div>
-          <p class="fine">Free. Runs completely in your browser: no desktop app and no account. For Chrome, Edge, Brave and <a href="https://addons.mozilla.org/firefox/addon/sirv-lens/">Firefox</a>.</p>
-        </div>
+      <h1>Show the bug. Say what’s wrong. <em>Hand it to an&nbsp;agent.</em></h1>
+      <p class="lede">Lens records your browser session with your voice. You get a task with the steps, the failed requests and a replay, ready for a developer or a coding agent.</p>
+      <div class="actions">
+        <a class="btn btn-primary btn-lg" href="https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg">Add to Chrome · Free</a>
+        <a class="btn btn-line btn-lg" href="#how">See how it works</a>
+      </div>
+      <p class="fine">Runs completely in your browser: no desktop app, no account. Also for Edge, Brave and <a href="https://addons.mozilla.org/firefox/addon/sirv-lens/">Firefox</a>.</p>
 
-        <figure class="sheet" aria-labelledby="sheet-title">
-          <div class="caption">
-            <p class="caption-case" id="sheet-title">Applying discount code Winter20 breaks the whole page</p>
-            <p class="caption-meta">hydrogen.shop · 0:20 · with your voice</p>
-          </div>
-          <ol class="lines">
-            <li><time>0:01</time><span class="who who-say">You said</span><span class="what"><q>I add the oxygen snowboard to the cart.</q></span></li>
-            <li><time>0:02</time><span class="who">Step</span><span class="what">Click button <b>“Add to Cart · $1,025”</b></span></li>
-            <li><time>0:04</time><span class="who who-say">You said</span><span class="what"><q>Now I apply the discount code, Winter20.</q></span></li>
-            <li><time>0:09</time><span class="who">Step</span><span class="what">Type <b>“WINTER20”</b> into textbox <b>“Discount code”</b></span></li>
-            <li><time>0:09</time><span class="who">Step</span><span class="what">Click button <b>“Apply Discount”</b></span></li>
-            <li class="fail"><time>0:09</time><span class="who">HTTP 500</span><span class="what"><code>POST /cart</code> → <code>{"message":"Unexpected Server Error"}</code></span></li>
-            <li><time>0:10</time><span class="who who-say">You said</span><span class="what"><q>It says, Something is wrong here.</q></span></li>
-            <li><time>0:13</time><span class="who who-say">You said</span><span class="what"><q>The cart should stay open, and tell me that the code is wrong.</q></span></li>
-          </ol>
-          <a class="exhibit exhibit-link" href="#film"><span>See it in</span> Exhibit <b>A</b></a>
+      <div class="stage">
+        <ul class="kept" aria-label="What Lens kept from this recording">
+          <li class="chip chip-say"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>“And the full page breaks.”</li>
+          <li class="chip">Click <b>“Apply Discount”</b></li>
+          <li class="chip chip-fail">HTTP 500 · POST /cart</li>
+        </ul>
+        <figure class="window">
+          <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>hydrogen.shop/products/the-oxygen</span></div>
+          <picture>
+            <source media="(max-width: 700px)" srcset="/assets/hero-phone.webp" width="1025" height="1240">
+            <img src="/assets/shot-record.webp" alt="Shopify's Hydrogen demo store with the cart open and the discount code WINTER20 typed, and the Lens side panel beside it, recording" width="2842" height="1280" fetchpriority="high">
+          </picture>
         </figure>
       </div>
     </div>
   </section>
 
-  <section class="station" id="film" aria-labelledby="film-title">
+  <section class="section" id="how" aria-labelledby="how-title">
     <div class="wrap">
-      <h2 class="section-title" id="film-title">One bug, start to finish, in 22 seconds</h2>
-      <p class="section-lede">The record above is real. We recorded it on Shopify's public Hydrogen demo store, where a discount code in the cart returns an HTTP 500.</p>
-      <figure class="shot film">
-        <video controls playsinline preload="none" poster="/assets/promo.jpg" width="1920" height="1080" aria-label="A 22-second film of Sirv Lens: a tester adds a snowboard to the cart, applies a discount code and the page breaks; Lens shows the replay with the words and the HTTP 500, then the report with its evidence">
-          <source src="/assets/promo.mp4" type="video/mp4">
-        </video>
-        <figcaption><span class="exhibit">Exhibit <b>A</b></span>The store, the recording and the report. With sound.</figcaption>
-      </figure>
-    </div>
-  </section>
+      <div class="section-head">
+        <h2 class="section-title" id="how-title">From “this looks broken” to a task, in one take</h2>
+        <p class="section-lede">No steps to type out and no screenshots to crop. These screens are one real recording, on Shopify's public Hydrogen demo store, where a discount code breaks the page.</p>
+      </div>
 
-  <section class="station" id="how" aria-labelledby="how-title">
-    <div class="wrap">
-      <h2 class="section-title" id="how-title">From “this looks broken” to a task, in one take</h2>
-      <p class="section-lede">No steps to type out and no screenshots to crop. Use the site as you normally do and talk. These are the screens of that same recording.</p>
-
-      <ol class="stations">
-        <li>
-          <div class="step-head">
+      <ol class="steps">
+        <li class="step">
+          <div class="step-copy">
+            <span class="step-n" aria-hidden="true">1</span>
             <h3>Press Record and talk</h3>
-            <div class="step-body">
-              <p>Open the Lens side panel on the site you test and press Record. Lens keeps every click, key and page change, the network and the console, and your voice.</p>
-              <p>In Chrome you can close the panel: the recording and your voice continue.</p>
-            </div>
+            <p>Open the Lens side panel on the site you test and press Record. Use the site and say what you see.</p>
+            <p>Lens keeps every click, key and page change, the network and the console, and your voice.</p>
           </div>
-          <figure class="shot">
-            <img src="/assets/shot-record.webp" alt="The Hydrogen demo store with the cart open and the discount code WINTER20 typed, and the Lens side panel beside it: collecting on hydrogen.shop, recording for 0:06" width="2842" height="1280" loading="lazy" decoding="async">
-            <figcaption><span class="exhibit">Exhibit <b>B</b></span>The side panel records the session on the store.</figcaption>
+          <figure class="art">
+            <img src="/assets/step-record.webp" alt="The cart of the store with the discount code WINTER20 typed, and the Lens side panel: collecting on hydrogen.shop, recording for 0:06, with the Mark and Stop buttons" width="1802" height="1280" loading="lazy" decoding="async">
           </figure>
         </li>
 
-        <li>
-          <div class="step-head">
+        <li class="step">
+          <div class="step-copy">
+            <span class="step-n" aria-hidden="true">2</span>
             <h3>Watch it back with your words</h3>
-            <div class="step-body">
-              <p>Press Stop and Lens opens the recording: a replay of the page, your voice as captions, and your words written down in your browser, next to the steps and errors of the same second.</p>
-              <ul>
-                <li>Cut what does not belong, draw on the page or point at an element, and add a note.</li>
-                <li>Mark up a screenshot and black out anything private before it leaves.</li>
-                <li>A long recording with several problems becomes one task each.</li>
-              </ul>
-            </div>
+            <p>Press Stop. Lens opens a replay of the page, with your words written down in your browser, next to the steps and the errors of the same second.</p>
+            <ul>
+              <li>Cut what does not belong.</li>
+              <li>Draw on the page, point at an element, add a note.</li>
+              <li>Black out anything private before it leaves.</li>
+            </ul>
           </div>
-          <figure class="shot">
-            <img src="/assets/shot-replay.webp" alt="The recording editor: the replay of the store on its error page, Something's wrong here, with a red line drawn around the message; beside it a table of time, what you said and what happened on the page, with the HTTP 500 in red, and a timeline below" width="2784" height="1560" loading="lazy" decoding="async">
-            <figcaption><span class="exhibit">Exhibit <b>C</b></span>The replay, your words and the failed request on one clock.</figcaption>
+          <figure class="art art-pair">
+            <img src="/assets/step-replay.webp" alt="The replay of the store on its error page, with a red line drawn around the message Something's wrong here" width="1260" height="900" loading="lazy" decoding="async">
+            <img src="/assets/step-words.webp" alt="The table beside the replay: the time, what you said, and what happened on the page, with HTTP 500 POST /cart in red" width="918" height="586" loading="lazy" decoding="async">
           </figure>
         </li>
 
-        <li>
-          <div class="step-head">
+        <li class="step">
+          <div class="step-copy">
+            <span class="step-n" aria-hidden="true">3</span>
             <h3>File it, or put an agent on it</h3>
-            <div class="step-body">
-              <p>With your own AI key or a local model, Lens writes the title and the findings. You check them. Then the review goes to Linear, GitHub Issues, Jira Cloud, Basecamp or VibeQ, when you say so.</p>
-              <ul>
-                <li>Claude Code, Codex and Cursor read reviewed recordings over Remote HTTP MCP.</li>
-                <li>Prefer files? Save an evidence ZIP: the report, a Playwright test, the HAR, the screenshots and the replay.</li>
-              </ul>
-            </div>
+            <p>Your own AI key, or a local model, writes the title and the findings. You check them, then you choose where the task goes.</p>
+            <ul>
+              <li>Linear, GitHub Issues, Jira Cloud, Basecamp or VibeQ.</li>
+              <li>Claude Code, Codex and Cursor, over Remote MCP.</li>
+              <li>An evidence ZIP: the report, a Playwright test, the HAR, the screenshots and the replay.</li>
+            </ul>
           </div>
-          <div class="exhibits">
-            <figure class="shot shot-inset shot-left">
-              <img src="/assets/shot-review.webp" alt="The review report draft: the title, the tags cart, discount and bug, and four findings written by a model from the recording, each with a remove button" width="2080" height="1188" loading="lazy" decoding="async">
-              <figcaption><span class="exhibit">Exhibit <b>D</b></span>The title and findings, ready to check.</figcaption>
-            </figure>
-            <figure class="shot shot-inset">
-              <img src="/assets/shot-file.webp" alt="The created review: the findings, the shared evidence with the HTTP 500 request, three steps and the files, and the buttons Export to Downloads and Open draft in Linear" width="2080" height="1188" loading="lazy" decoding="async">
-              <figcaption><span class="exhibit">Exhibit <b>E</b></span>Open the draft in your tracker, or export the evidence.</figcaption>
-            </figure>
-          </div>
+          <figure class="art art-pair">
+            <img src="/assets/step-draft.webp" alt="The review: the title Applying discount code Winter20 on the product page breaks the whole page, three tags, four findings written by a model from the recording, and the evidence with the HTTP 500 request" width="1560" height="960" loading="lazy" decoding="async">
+            <img src="/assets/step-file.webp" alt="The buttons Export to Downloads and Open draft in Linear" width="700" height="110" loading="lazy" decoding="async">
+          </figure>
         </li>
       </ol>
     </div>
   </section>
 
-  <section class="agent" id="agents" aria-labelledby="agents-title">
-    <div class="wrap agent-grid">
-      <div>
-        <h2 class="section-title" id="agents-title">What a coding agent gets</h2>
-        <p class="section-lede">Each exported capture has a structured record. An agent reads it the way you would read the bug, and can repeat it.</p>
-        <dl class="gets">
-          <dt>Steps with real locators</dt><dd>Role, name, test ID and CSS for each click and field, so a test can find the element again.</dd>
-          <dt>What the screen did</dt><dd>The text that appeared and went away after each click.</dd>
-          <dt>The failures that matter</dt><dd>Failed requests with their bodies, linked to the step that caused them, and the console errors.</dd>
-          <dt>Your words, on the same clock</dt><dd>What you said and when, written down in your browser by NVIDIA Parakeet TDT or Whisper, or by your own Groq or OpenAI key.</dd>
-          <dt>A replay and screenshots</dt><dd>The DOM recording and a shot after each step, with your masks burned in.</dd>
-        </dl>
-        <p class="mcp">Connect Claude Code, Codex or Cursor with one command from Settings. They read your reviewed recordings at <code>https://lens.sirv.studio/mcp</code> with your personal token.</p>
-      </div>
-<pre class="record" tabindex="0" aria-label="An excerpt of the Lens record of this recording"><code><span class="cmt">// capture-1.lens.json (excerpt)</span>
-{
+  <section class="section" id="agents" aria-labelledby="agents-title">
+    <div class="wrap">
+      <div class="agent">
+        <div>
+          <h2 class="section-title" id="agents-title">What a coding agent gets</h2>
+          <p class="section-lede">A structured record of the bug. An agent reads it the way you would, and can repeat it.</p>
+          <dl class="gets">
+            <dt>Steps with real locators</dt><dd>Role, name, test ID and CSS for each click and field, so a test finds the element again.</dd>
+            <dt>The failures that matter</dt><dd>Failed requests with their bodies, linked to the step that caused them, and the console errors.</dd>
+            <dt>Your words, on the same clock</dt><dd>What you said and when, written down in your browser.</dd>
+            <dt>A replay and screenshots</dt><dd>The DOM recording and a shot after each step, with your masks burned in.</dd>
+          </dl>
+          <p class="mcp">One command from Settings connects Claude Code, Codex or Cursor to <code>lens.sirv.studio/mcp</code> with your personal token.</p>
+        </div>
+        <figure class="record">
+          <figcaption class="record-name">capture-1.lens.json · excerpt of this recording</figcaption>
+<pre tabindex="0"><code>{
   <span class="key">"findings"</span>: { <span class="key">"items"</span>: [
     { <span class="key">"kind"</span>: <span class="str">"defect"</span>,
-      <span class="key">"text"</span>: <span class="str">"The page shows the message \"Something is wrong here.\""</span> } ] },
+      <span class="key">"text"</span>: <span class="str">"The full page breaks after the person applies</span>
+               <span class="str">discount code Winter20."</span> } ] },
   <span class="key">"steps"</span>: [
     { <span class="key">"seq"</span>: <span class="num">5</span>, <span class="key">"atMs"</span>: <span class="num">9690</span>, <span class="key">"kind"</span>: <span class="str">"fill"</span>, <span class="key">"value"</span>: <span class="str">"WINTER20"</span>,
       <span class="key">"target"</span>: { <span class="key">"role"</span>: <span class="str">"textbox"</span>, <span class="key">"name"</span>: <span class="str">"Discount code"</span> } },
@@ -173,62 +148,59 @@
     { <span class="key">"seq"</span>: <span class="num">7</span>, <span class="key">"atMs"</span>: <span class="num">10640</span>, <span class="key">"kind"</span>: <span class="str">"say"</span>,
       <span class="key">"value"</span>: <span class="str">"It says, Something is wrong here."</span> } ],
   <span class="key">"network"</span>: [
-    { <span class="key">"id"</span>: <span class="str">"s6r1"</span>, <span class="key">"method"</span>: <span class="str">"POST"</span>, <span class="key">"status"</span>: <span class="num">500</span>,
+    { <span class="key">"id"</span>: <span class="str">"s6r1"</span>, <span class="key">"method"</span>: <span class="str">"POST"</span>, <span class="key">"status"</span>: <span class="bad">500</span>,
       <span class="key">"url"</span>: <span class="str">"https://hydrogen.shop/cart?_data=routes…"</span>,
       <span class="key">"responseBody"</span>: <span class="str">"{\"message\":\"Unexpected Server Error\"}"</span> } ]
 }</code></pre>
+        </figure>
+      </div>
     </div>
   </section>
 
-  <section class="station" id="privacy" aria-labelledby="privacy-title">
-    <div class="wrap">
-      <h2 class="section-title" id="privacy-title">Private by default</h2>
-      <p class="section-lede">Lens runs completely in your browser and keeps recordings there. Nothing leaves your browser until you export, file or sync a review.</p>
+  <section class="section" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap split">
+      <div class="split-head">
+        <h2 class="section-title" id="privacy-title">Private by default</h2>
+        <p class="section-lede">Lens runs completely in your browser and keeps recordings there. Nothing leaves until you export, file or sync a review.</p>
+        <p class="fine">The details: <a href="/privacy">privacy policy</a> and <a href="/permissions">why Lens asks for each permission</a>.</p>
+      </div>
       <dl class="points">
         <div><dt>You choose the sites</dt><dd>Lens reads a site only after you allow it, one site at a time. Everywhere else it does nothing.</dd></div>
-        <div><dt>Your voice stays local</dt><dd>NVIDIA Parakeet TDT and Whisper run in your browser on WebGPU or WASM. Or use your own Groq or OpenAI key.</dd></div>
+        <div><dt>Your voice stays local</dt><dd>NVIDIA Parakeet TDT and Whisper run in your browser. Or use your own Groq or OpenAI key.</dd></div>
         <div><dt>Secrets are left out</dt><dd>Passwords, card numbers and private fields are masked. Cookies, headers and tokens are never recorded.</dd></div>
         <div><dt>Replays stay offline</dt><dd>A replay loads nothing from the recorded site unless you ask it to show the site’s images.</dd></div>
-        <div><dt>Nothing leaves until you file</dt><dd>Recordings stay in your browser profile. They go only where you send them: your tracker, your AI provider, your MCP token, or a ZIP download.</dd></div>
         <div><dt>No tracking</dt><dd>No analytics, no telemetry, no ads. This website does not use cookies either.</dd></div>
       </dl>
-      <p class="fine more">The details: <a href="/privacy">privacy policy</a> and <a href="/permissions">why Lens asks for each permission</a>.</p>
     </div>
   </section>
 
-  <section class="station download" id="download" aria-labelledby="install-title">
+  <section class="section" id="download" aria-labelledby="install-title">
     <div class="wrap">
-      <h2 class="section-title" id="install-title">Install Sirv Lens</h2>
-      <p class="section-lede">One extension. No desktop installer, no daemon and no account. Add it to your browser and press Record.</p>
-      <div class="downloads">
-        <div class="dl" data-browser="chromium">
-          <h3>Chrome, Edge and Brave</h3>
-          <p class="meta">Network bodies, a screenshot after each step, in-browser voice transcription, and a replay video.</p>
-          <div class="files">
-            <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg">Add from the Chrome Web Store</a>
-          </div>
+      <div class="install">
+        <h2 id="install-title">Install Sirv Lens</h2>
+        <p>One extension. No desktop installer and no account. Add it to your browser and press Record.</p>
+        <div class="actions">
+          <a class="btn btn-lg" data-browser="chromium" href="https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg">Add to Chrome, Edge or Brave</a>
+          <a class="btn btn-lg" data-browser="firefox" href="https://addons.mozilla.org/firefox/addon/sirv-lens/">Add to Firefox</a>
         </div>
-        <div class="dl" data-browser="firefox">
-          <h3>Firefox</h3>
-          <p class="meta">Sidebar recording, DOM replay, in-browser voice transcription, and tracker drafts.</p>
-          <div class="files">
-            <a class="btn btn-primary" href="https://addons.mozilla.org/firefox/addon/sirv-lens/">Add from Firefox Add-ons</a>
-          </div>
-        </div>
+        <p class="fine">Free. Extension archives and SHA-256 sums are on <a href="https://github.com/sirv/native-browser-lens/releases/latest">GitHub Releases</a>.</p>
       </div>
-      <p class="fine more">Extension archives and SHA-256 sums are also on <a href="https://github.com/sirv/native-browser-lens/releases/latest">GitHub Releases</a>.</p>
     </div>
   </section>
 
-  <section class="station" id="faq" aria-labelledby="faq-title">
-    <div class="wrap faq">
-      <h2 class="section-title" id="faq-title">Questions</h2>
-      <details><summary><span class="qa">Q.</span>Is Lens free?</summary><p><span class="qa">A.</span>Yes. Everything runs in your browser at no cost.</p></details>
-      <details><summary><span class="qa">Q.</span>Do I need a desktop companion app?</summary><p><span class="qa">A.</span>No. Since version 0.13 the extension does everything: it stores recordings in your browser, writes down your voice with Parakeet TDT or Whisper, exports the evidence ZIP, drafts reports with your own AI key, and syncs to Remote HTTP MCP.</p></details>
-      <details><summary><span class="qa">Q.</span>Which browsers work?</summary><p><span class="qa">A.</span>Chrome, Edge, Brave and Chromium, with network bodies and screenshots after each step. Firefox works too, with request details limited by what Firefox lets extensions see.</p></details>
-      <details><summary><span class="qa">Q.</span>Where do tasks go?</summary><p><span class="qa">A.</span>File directly to VibeQ, open a draft in Linear or GitHub Issues, copy a summary into Jira Cloud or Basecamp, sync to Remote HTTP MCP for Claude Code, Codex and Cursor, or download the evidence ZIP.</p></details>
-      <details><summary><span class="qa">Q.</span>Do I need an AI API key?</summary><p><span class="qa">A.</span>No. With an OpenRouter, Anthropic, OpenAI or Google Gemini key, or a local model such as Ollama or LM Studio, Lens drafts titles and findings and splits long recordings into tasks. Without one you write the title yourself; everything else works.</p></details>
-      <details><summary><span class="qa">Q.</span>Does anything go to Sirv?</summary><p><span class="qa">A.</span>Only if you turn on Remote HTTP MCP sync, which stores the reviews you sync under a hash of your private token, or if you file to VibeQ. See the <a href="/privacy">privacy policy</a>.</p></details>
+  <section class="section" id="faq" aria-labelledby="faq-title">
+    <div class="wrap split">
+      <div class="split-head">
+        <h2 class="section-title" id="faq-title">Questions</h2>
+      </div>
+      <div class="faq">
+        <details><summary>Is Lens free?</summary><p>Yes. Everything runs in your browser at no cost.</p></details>
+        <details><summary>Do I need a desktop companion app?</summary><p>No. Since version 0.13 the extension does everything: it stores recordings in your browser, writes down your voice with Parakeet TDT or Whisper, exports the evidence ZIP, drafts reports with your own AI key, and syncs to Remote MCP.</p></details>
+        <details><summary>Which browsers work?</summary><p>Chrome, Edge, Brave and Chromium, with network bodies and screenshots after each step. Firefox works too, with request details limited by what Firefox lets extensions see.</p></details>
+        <details><summary>Where do tasks go?</summary><p>File directly to VibeQ, open a draft in Linear or GitHub Issues, copy a summary into Jira Cloud or Basecamp, sync to Remote MCP for Claude Code, Codex and Cursor, or download the evidence ZIP.</p></details>
+        <details><summary>Do I need an AI API key?</summary><p>No. With an OpenRouter, Anthropic, OpenAI or Google Gemini key, or a local model such as Ollama or LM Studio, Lens drafts titles and findings and splits long recordings into tasks. Without one you write the title yourself; everything else works.</p></details>
+        <details><summary>Does anything go to Sirv?</summary><p>Only if you turn on Remote MCP sync, which stores the reviews you sync under a hash of your private token, or if you file to VibeQ. See the <a href="/privacy">privacy policy</a>.</p></details>
+      </div>
     </div>
   </section>
 </main>

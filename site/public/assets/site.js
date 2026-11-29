@@ -1,3 +1,3 @@
-// The install section: the visitor's browser is the solid box.
+// The install panel: the visitor's browser gets the solid button.
 const browser = navigator.userAgent.includes('Firefox') ? 'firefox' : 'chromium';
-document.querySelector(`.dl[data-browser="${browser}"]`)?.setAttribute('data-here', '');
+document.querySelector(`.install [data-browser="${browser}"]`)?.setAttribute('data-here', '');

@@ -1,22 +1,18 @@
 ---
-version: 1
+version: 2
 slug: "public-index-html"
 primary_target: "public/index.html"
 related_targets: []
 ---
 
-Scope: lens.sirv.studio landing page (site/public/index.html), Persuade. Visitor: a developer, QA or product person who finds browser bugs and hands them on. Action: download Lens. Proof: one real recording of the current extension on hydrogen.shop (extension/test/store-shots.mjs), as a film and four screens. Constraints: self-hosted assets, CSP in _headers, manifest-driven downloads, light and dark, 390px phones.
+Scope: lens.sirv.studio landing page (site/public/index.html), Persuade. Visitor: a developer, QA or product person who finds browser bugs and hands them on. Action: add Lens to the browser. Proof: one real recording of the current extension on hydrogen.shop (extension/test/store-shots.mjs). Constraints: self-hosted assets, CSP in _headers, light and dark, 390px phones.
 
 ## Direction contract
 
-THESIS: The page is the record of one bug, kept like a certified transcript: numbered lines, speakers, exhibits, redactions. It refuses the dark devtool hero with a glowing screenshot and the centred headline over three feature cards.
+THESIS: The site looks like the product. The owner rejected the transcript look (2026-11-29) and chose this one from three comps: light, the app's own fonts and blue, the product window as the hero.
 
-OWN-WORLD: Paper-white sheet and blue-black ink; a double hairline margin rule; Courier Prime for transcript lines, times and exhibit marks; Libre Franklin heavy for headings and plain for prose; brand blue as the exhibit sticker and the action; red only for failures; solid black redaction bars. No gray fills, no soft shadows: paper or ink, hairline edges. Raises: one line pitch drives the rhythm (generative identity); no midtones (Weimar bill); the chosen OS solid, the others dashed (sewing envelope); one crank, the transcript plays once in order (automata); fixed stations Record, Review, File (darkroom).
+OWN-WORLD: White ground, Outfit 650 headings, Inter text, Sirv blue for actions; real captures in a browser window on a blue-tinted stage; floating chips with the real words, step and failed request; one dark panel for agents, one blue panel for install; red only for failures.
 
-STORY: In one viewport the visitor reads what Lens keeps (what you did, what the page did, what you said, on one clock), then sees each claim as a numbered exhibit from the real app, learns what an agent gets, sees what is redacted, and downloads.
+STORY: The claim, then the product on a real store with what it kept; three steps with the real screens of the same recording; what an agent gets, with the real record; what stays private; install; questions.
 
-FIRST VIEWPORT: The H1 across the page at display size, like a case caption. Under it, left: a short lede, Add to Chrome and Watch the 22-second film. Right: the transcript sheet of the real hydrogen.shop recording, a case caption with the bug title, then eight numbered lines (you said / step / 500) that type in once; an exhibit sticker links down to Exhibit A, the film.
-
-FORM: Court reporter's transcript with exhibits, candidate 3 of 7; seed key f66ca004.
-
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+FIRST VIEWPORT: Centred H1 (third sentence in blue), lede, Add to Chrome, then the browser window with the store and the Lens panel, three chips around it.

@@ -8,24 +8,21 @@ const root = join(import.meta.dirname, '..');
 const { chromium } = createRequire(join(root, 'extension/package.json'))('playwright-core');
 const pub = join(root, 'site/public');
 const html = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/assets/site.css"><style>
-body{width:1200px;height:630px;overflow:hidden;margin:0}
-.og{display:grid;grid-template-columns:1fr 500px;gap:48px;padding:56px 64px;height:630px;box-sizing:border-box;align-items:center}
-.og h1{font-size:54px;line-height:1.02;white-space:nowrap;font-weight:800;letter-spacing:-0.022em;margin-top:28px}
-.og .brand{font-size:26px}.og .brand img{width:40px;height:40px}
-.og .url{margin-top:28px;font:400 20px var(--record);color:var(--ink-soft)}
-.og .lines li{animation:none!important}
-
+body{width:1200px;height:630px;overflow:hidden;margin:0;background:radial-gradient(900px 520px at 80% 0,var(--tint-strong),transparent 70%),var(--bg)}
+.og{display:grid;grid-template-columns:520px 1fr;gap:40px;padding:64px 0 0 64px;height:630px;box-sizing:border-box}
+.og h1{font-size:62px;line-height:1.02;letter-spacing:-0.035em;margin-top:44px;white-space:nowrap}
+.og h1 em{font-style:normal;color:var(--blue-ink);display:block}
+.og .brand{font-size:28px}.og .brand img{width:42px;height:42px}
+.og .url{margin-top:36px;font:500 22px var(--body);color:var(--soft)}
+.og .stage{margin:48px 0 0;max-width:none;width:556px}
+.og .window,.og .chip{animation:none}
+.og .chip{position:absolute;z-index:2}
+.og .chip-say{left:-44px;top:236px}.og .chip-fail{left:300px;top:330px}
 </style></head><body><div class="og"><div><span class="brand"><img src="/assets/icon.svg" alt="">Sirv Lens</span>
-<h1>Show the bug.<br>Say what's wrong.<br>Hand it to an agent.</h1><p class="url">lens.sirv.studio · free</p></div>
-<figure class="sheet"><div class="caption"><p class="caption-case">Discount code Winter20 breaks the whole page</p><p class="caption-meta">hydrogen.shop · 0:20 · with your voice</p></div>
-<ol class="lines">
-<li><time>0:04</time><span class="who who-say">You said</span><span class="what"><q>Now I apply the discount code.</q></span></li>
-<li><time>0:09</time><span class="who">Step</span><span class="what">Click button <b>“Apply Discount”</b></span></li>
-<li class="fail"><time>0:09</time><span class="who">HTTP 500</span><span class="what"><code>POST /cart</code></span></li>
-<li><time>0:10</time><span class="who who-say">You said</span><span class="what"><q>It says, Something is wrong here.</q></span></li>
-<li><time>0:13</time><span class="who who-say">You said</span><span class="what"><q>The cart should stay open.</q></span></li>
-</ol><span class="exhibit exhibit-link">Exhibit <b>A</b></span></figure></div></body></html>`;
-const types = { '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+<h1>Show the bug.<br>Say what’s wrong.<em>Hand it to an agent.</em></h1><p class="url">lens.sirv.studio · free browser extension</p></div>
+<div class="stage"><span class="chip chip-say"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span>“And the full page breaks.”</span><span class="chip chip-fail">HTTP 500 · POST /cart</span>
+<figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>hydrogen.shop/products/the-oxygen</span></div><img src="/assets/step-record.webp" alt=""></figure></div></div></body></html>`;
+const types = { '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 const server = createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
   if (p === '/og') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(html); }
