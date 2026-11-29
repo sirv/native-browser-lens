@@ -558,7 +558,6 @@ export function Review({ observation: id }: { observation: number }) {
               </button>
             </> : destination && defaultChoice ? (
               <TrackerDraft
-                includeVoice={includeVoice}
                 key={destination + defaultChoice.address + review.id}
                 tracker={destination}
                 address={defaultChoice.address}
@@ -629,7 +628,7 @@ export function Review({ observation: id }: { observation: number }) {
               {voice.some((v) => v.state !== 'done') && (
                 <p className="small muted">Voice notes that are not transcribed yet stay out of this review.</p>
               )}
-              <p className="small muted">The review includes transcripts. MP4 exports can also include your recorded voice.</p>
+              <p className="small muted">The review includes transcripts. A tab video from Video mode keeps the sound it was recorded with.</p>
             </details>
           )}
           {originOf(filedTask ?? undefined) && (

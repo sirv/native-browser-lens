@@ -134,15 +134,17 @@ async function deliver(key: string, part: Part): Promise<string> {
   catch (error) { return (error as Error).message; }
 }
 
-export async function openBasecamp(address: string, review: Review, zip: boolean, video: boolean, includeVoice: boolean, status: (text: string) => void) {
+/** `videos`: the captures whose tab video (WebM, from Video mode) goes into the draft as a file. */
+export async function openBasecamp(address: string, review: Review, zip: boolean, videos: number[], status: (text: string) => void) {
   const requested = draftTarget('basecamp', address, '', '').url!;
   const expected = new URL(requested);
   const origins = [expected.origin + '/*'];
   // The old 3.basecamp.com links can open the same list on the current app domain.
   if (expected.hostname === '3.basecamp.com') origins.push('https://app.basecamp.com/*');
   const data = ['websiteContent', 'browsingActivity'];
-  if (zip || video) data.push('websiteActivity');
-  if (video && includeVoice) data.push('personallyIdentifyingInfo');
+  if (zip || videos.length) data.push('websiteActivity');
+  // A tab video keeps the sound it was recorded with, and that can be the person's voice.
+  if (videos.length) data.push('personallyIdentifyingInfo');
   const allowed = await browser.permissions.request({
     origins,
     ...(import.meta.env.FIREFOX ? { data_collection: data } : {}),
@@ -173,14 +175,13 @@ export async function openBasecamp(address: string, review: Review, zip: boolean
       const [ack] = await browser.scripting.executeScript({ target, func: deliver, args: [key, part] });
       if (ack?.result !== '') throw new Error(ack?.result || 'The Basecamp tab closed during the handoff.');
     }
-    const captures: (number | null)[] = zip ? [null] : [];
-    if (video) captures.push(...review.items.filter(item => item.recording).map(item => item.capture));
+    const captures: (number | null)[] = [...(zip ? [null] : []), ...videos];
     if (captures.length) client = new LensClient();
     for (const capture of captures) {
-      status(capture === null ? 'Preparing evidence ZIP…' : 'Rendering replay MP4…');
+      status(capture === null ? 'Preparing evidence ZIP…' : 'Attaching the tab video…');
       let offset = 0;
       for (;;) {
-        const chunk = await client!.request({ method: 'readAttachment', params: { review: review.id, capture, offset, includeVoice: capture !== null && includeVoice } });
+        const chunk = await client!.request({ method: 'readAttachment', params: { review: review.id, capture, offset, includeVoice: false } });
         const length = atob(chunk.data).length;
         if (!length || offset + length > chunk.totalSize) throw new Error('Lens returned an incomplete attachment.');
         await send({ data: chunk.data });
@@ -189,7 +190,7 @@ export async function openBasecamp(address: string, review: Review, zip: boolean
       }
       const stem = 'lens-review-' + review.id;
       await send(capture === null ? { name: stem + '-evidence.zip', type: 'application/zip' } :
-        { name: stem + '-capture-' + capture + '.mp4', type: 'video/mp4' });
+        { name: stem + '-capture-' + capture + '.webm', type: 'video/webm' });
     }
     await send({ finish: true });
     // Browsers slow timers and skip frames in a background tab, and Basecamp's editors need both.

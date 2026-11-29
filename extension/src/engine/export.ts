@@ -276,17 +276,7 @@ export async function buildReviewBundle(review: Review): Promise<ReviewBundle> {
     if (hasHar) addText(`capture-${n}.har`, JSON.stringify(har, null, 2), 'application/json');
 
     // Fetch binary attachments in parallel instead of serially awaiting IndexedDB.
-    let videoSha: string | null = null;
-    for (const ev of evidence.events) {
-      if (ev.kind === 'video' && ev.data && typeof ev.data === 'object') {
-        const d = ev.data as Record<string, unknown>;
-        const blob = (d.blob ?? d.video ?? d) as Record<string, unknown>;
-        if (typeof blob.sha256 === 'string') {
-          videoSha = blob.sha256;
-          break;
-        }
-      }
-    }
+    const videoSha = tabVideoSha(evidence);
 
     const [png, rec, webm, shotBlobs] = await Promise.all([
       filesEndScreenshot(item) ? getBlob(item.screenshot.sha256) : Promise.resolve(null),
@@ -370,31 +360,34 @@ export async function exportReviewToDownloads(reviewId: number): Promise<Exporte
   return { folder: filename };
 }
 
+/** The blob of the tab video (WebM) that Video mode kept with a capture, when there is one. */
+function tabVideoSha(evidence: Evidence): string | null {
+  for (const ev of evidence.events) {
+    if (ev.kind === 'video' && ev.data && typeof ev.data === 'object') {
+      const d = ev.data as Record<string, unknown>;
+      const blob = (d.blob ?? d.video ?? d) as Record<string, unknown>;
+      if (typeof blob.sha256 === 'string') return blob.sha256;
+    }
+  }
+  return null;
+}
+
+/** The tab video of one capture of a review. A capture recorded without Video mode has none. */
+async function tabVideo(reviewId: number, captureId: number): Promise<Uint8Array<ArrayBuffer>> {
+  const stored = await getStoredReview(reviewId);
+  const item = stored.items.find((it) => it.capture === captureId);
+  const sha = item ? tabVideoSha(await getBlobJson<Evidence>(item.evidence)) : null;
+  const webm = sha ? await getBlob(sha) : null;
+  if (!webm) throw badRequest('This recording has no tab video: turn on Video mode when you record. The evidence ZIP has the replay.');
+  return webm.bytes;
+}
+
 export async function exportAttachmentToDownloads(
   reviewId: number,
   captureId: number | null,
 ): Promise<string> {
   if (captureId !== null) {
-    // Check if the capture has a recorded WebM tab video we can export directly!
-    const stored = await getStoredReview(reviewId);
-    const item = stored.items.find((it) => it.capture === captureId);
-    if (item) {
-      const evidence = await getBlobJson<Evidence>(item.evidence);
-      for (const ev of evidence.events) {
-        if (ev.kind === 'video' && ev.data && typeof ev.data === 'object') {
-          const d = ev.data as Record<string, unknown>;
-          const blob = (d.blob ?? d.video ?? d) as Record<string, unknown>;
-          if (typeof blob.sha256 === 'string') {
-            const webm = await getBlob(blob.sha256);
-            if (webm) {
-              const name = `lens-review-${reviewId}-capture-${captureId}.webm`;
-              return triggerDownload(name, webm.bytes, 'video/webm');
-            }
-          }
-        }
-      }
-    }
-    throw badRequest('To export a video file, turn on Video mode when recording. Otherwise use Save evidence ZIP.');
+    return triggerDownload(`lens-review-${reviewId}-capture-${captureId}.webm`, await tabVideo(reviewId, captureId), 'video/webm');
   }
   const { filename, bytes } = await buildEvidenceZip(reviewId);
   return triggerDownload(filename, bytes, 'application/zip');
@@ -402,7 +395,8 @@ export async function exportAttachmentToDownloads(
 
 const attachmentCache = new Map<string, Uint8Array<ArrayBuffer>>();
 
-/** Streams a review ZIP attachment in 512 KiB base64 chunks (for basecamp-handoff.ts). */
+/** Streams the evidence ZIP of a review, or the tab video of one capture, in 512 KiB base64 chunks
+ * (for basecamp-handoff.ts). */
 export async function readAttachmentChunk(
   reviewId: number,
   captureId: number | null,
@@ -411,13 +405,9 @@ export async function readAttachmentChunk(
   const key = `${reviewId}:${captureId ?? 'zip'}`;
   let bytes = attachmentCache.get(key);
   if (!bytes || offset === 0) {
-    if (captureId !== null) {
-      throw badRequest('MP4 rendering was removed in extension-only mode; attach the Evidence ZIP instead.');
-    }
-    const zip = await buildEvidenceZip(reviewId);
-    bytes = zip.bytes;
+    bytes = captureId !== null ? await tabVideo(reviewId, captureId) : (await buildEvidenceZip(reviewId)).bytes;
     attachmentCache.set(key, bytes);
-    // Evict cached zip after 5 minutes
+    // Evict the cached file after 5 minutes
     setTimeout(() => attachmentCache.delete(key), 300_000);
   }
   const CHUNK = 512 * 1024;

@@ -42,8 +42,9 @@ Open the Lens side panel on the site you test, press Record and talk. Lens keeps
 
 - Trim and cut, draw on the page, highlight an element, and black out anything private.
 - With your own AI key or a local model (optional), Lens writes the title and findings and splits a long recording into one task per problem.
-- Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your selected evidence ZIP or replay MP4. The video can include your recorded microphone audio. You post the to-do when ready.
+- Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP and, when you recorded one, the tab video. You post the to-do when ready.
 - Save the evidence as a ZIP: the report, a Playwright test that repeats your steps, the network log (HAR), the screenshots and the replay.
+- Video mode also records the tab as a video (WebM), for pages with canvas, WebGL or video. It goes into the evidence ZIP.
 - Coding agents read reviewed recordings over MCP (optional).
 
 Runs completely in your browser
@@ -53,7 +54,7 @@ Runs completely in your browser
 
 Private by default
 - Lens reads a site only after you allow it, one site at a time.
-- Recordings and your voice stay in your browser until you file or export them. You can include recorded microphone audio in a replay video you share.
+- Recordings and your voice stay in your browser until you file or export them. A tab video keeps the sound it was recorded with, which can include your voice.
 - Passwords, card numbers and private fields are masked. Cookies, request headers and tokens are never recorded.
 - No analytics, no tracking, and no server of ours. Lens sends data only where you choose: your tracker, your AI provider, your MCP endpoint.
 
@@ -90,8 +91,8 @@ Source: the package is built with WXT (Vite) from the attached source archive; s
 
 Firefox Add-ons has its own summary and description (Edit product page > Describe Add-on; some
 Markdown works). Summary: the manifest description above. It differs from the Chrome text: it says
-"sidebar" and "add-on", names the Firefox limits, and names no replay MP4 (the extension cannot
-render one).
+"sidebar" and "add-on" and names the Firefox limits. Neither text names an MP4: Lens records the
+tab video as WebM and cannot convert it.
 
 Lens turns "this looks broken" into a task that a developer or a coding agent can reproduce.
 
@@ -99,8 +100,9 @@ Open the Lens sidebar on the site you test, press Record and talk. Lens keeps yo
 
 - Trim and cut, draw on the page, highlight an element, and black out anything private.
 - With your own AI key or a local model (optional), Lens writes the title and findings and splits a long recording into one task per problem.
-- Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP. You post the to-do when ready.
+- Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP and, when you recorded one, the tab video. You post the to-do when ready.
 - Save the evidence as a ZIP: the report, a Playwright test that repeats your steps, the network log (HAR), the screenshots and the replay.
+- Video mode also records the tab as a video (WebM), for pages with canvas, WebGL or video. It goes into the evidence ZIP.
 - Coding agents read reviewed recordings over MCP (optional).
 
 **Runs completely in your browser**
@@ -117,7 +119,7 @@ Open the Lens sidebar on the site you test, press Record and talk. Lens keeps yo
 **Private by default**
 
 - Lens reads a site only after you allow it, one site at a time.
-- Recordings and your voice stay in your browser until you file or export them.
+- Recordings and your voice stay in your browser until you file or export them. A tab video keeps the sound it was recorded with, which can include your voice.
 - Passwords, card numbers and private fields are masked. Cookies, request headers and tokens are never recorded.
 - No analytics and no tracking. Lens sends data only where you choose: your tracker, your AI provider, and the Lens MCP service when you sync a review for a coding agent.
 

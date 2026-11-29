@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Evidence } from '@/protocol/Evidence';
 import { createCapture, getObservation, putBlob, resetDbForTests, saveAnnotations } from './db';
 import { digestRecording, trimRecording, type RrEvent } from './digest';
-import { buildEvidenceZip, buildReviewBundle, createReview } from './export';
+import { buildEvidenceZip, buildReviewBundle, createReview, readAttachmentChunk } from './export';
 import { buildHar, buildPlaywrightSpec } from './repro';
 
 beforeEach(async () => {
@@ -246,5 +246,43 @@ describe('engine/export + digest + repro', () => {
     expect(parsed.network[0].id).toBe('s1r1');
     expect(parsed.shots[0]).toMatchObject({ id: 'end', file: 'capture-1.png', contentType: 'image/png' });
     expect(parsed.recording).toMatchObject({ file: 'capture-1.rrweb.json', sha256: recRef.sha256 });
+  });
+
+  it('a capture recorded in Video mode gives its tab video as an attachment; one without video refuses', async () => {
+    const webm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4, 5]);
+    const videoRef = await putBlob(webm, 'video/webm');
+    const reviewOf = async (events: Evidence['events']) => {
+      const cap = await createCapture({
+        observation: null,
+        pageUrl: 'https://shop.test/pay',
+        pageTitle: 'Pay',
+        screenshot: '',
+        evidence: { mode: 'deep', events, gaps: [], page: null, actions: [], elements: [], dropped: {} },
+        recording: await putBlob(new TextEncoder().encode('[]'), 'application/json'),
+        kind: 'session',
+        startedAt: 1795790000000,
+        shots: [],
+      });
+      const obs = await getObservation(cap.observation);
+      const review = await createReview({
+        observation: obs.id,
+        revision: obs.revision,
+        captures: [cap.id],
+        recordings: [cap.id],
+        typedValues: true,
+        screenshotsChecked: true,
+      });
+      return { review: review.id, capture: cap.id };
+    };
+
+    const filmed = await reviewOf([
+      { timestamp: 1795790000100, kind: 'video', data: { blob: videoRef, startedAt: 1795790000100, truncated: false } },
+    ]);
+    const chunk = await readAttachmentChunk(filmed.review, filmed.capture, 0);
+    expect(chunk.totalSize).toBe(webm.byteLength);
+    expect(Uint8Array.from(atob(chunk.data), (c) => c.charCodeAt(0))).toEqual(webm);
+
+    const plain = await reviewOf([]);
+    await expect(readAttachmentChunk(plain.review, plain.capture, 0)).rejects.toThrow();
   });
 });

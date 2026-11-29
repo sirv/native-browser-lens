@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { openBasecamp } from '@/basecamp-handoff';
 import { basecampNotes, draftDescription, draftTarget, trackerNames, type DraftTracker } from '@/tracker-drafts';
+import { LensClient } from '@/lens-client';
 import type { Review } from '@/protocol/Review';
+import { videoOf } from './reviewHelpers';
 const buttons: Record<DraftTracker, string> = {
   jira: 'Copy and open Jira Cloud',
   basecamp: 'Open Basecamp draft',
@@ -10,11 +12,10 @@ const buttons: Record<DraftTracker, string> = {
   clipboard: 'Copy summary',
 };
 
-export function TrackerDraft({ tracker, address, review, includeVoice, autoOpen = false }: {
+export function TrackerDraft({ tracker, address, review, autoOpen = false }: {
   tracker: DraftTracker;
   address: string;
   review: Review;
-  includeVoice: boolean;
   /** Open the draft once on mount: the one-click path from the review page. */
   autoOpen?: boolean;
 }) {
@@ -33,6 +34,22 @@ export function TrackerDraft({ tracker, address, review, includeVoice, autoOpen 
   const [fallback, setFallback] = useState(false);
   const [zip, setZip] = useState(true);
   const [video, setVideo] = useState(false);
+  /** The captures that have a tab video (recorded in Video mode): only these can go as a video file. */
+  const [videos, setVideos] = useState<number[]>([]);
+  useEffect(() => {
+    if (tracker !== 'basecamp') return;
+    let alive = true;
+    const client = new LensClient();
+    void Promise.all(
+      review.items.map(async (item) => {
+        const { events } = JSON.parse(await (await client.readBlob(item.evidence)).text()) as { events: Parameters<typeof videoOf>[0] };
+        return videoOf(events) ? [item.capture] : [];
+      }),
+    ).then((found) => alive && setVideos(found.flat()), () => {});
+    return () => {
+      alive = false;
+    };
+  }, [tracker, review]);
 
   async function copyField(text: string, label: string, url: string | null = null) {
     setManual(null);
@@ -57,7 +74,7 @@ export function TrackerDraft({ tracker, address, review, includeVoice, autoOpen 
     try {
       if (tracker === 'basecamp') {
         setStatus('Opening Basecamp…');
-        await openBasecamp(address, review, zip, video, includeVoice, setStatus);
+        await openBasecamp(address, review, zip, video ? videos : [], setStatus);
         setStatus('Draft filled. Review it in Basecamp and add the to-do when ready.');
         return;
       }
@@ -83,8 +100,8 @@ export function TrackerDraft({ tracker, address, review, includeVoice, autoOpen 
       {tracker === 'basecamp' && <fieldset className="basecamp-files" disabled={busy}>
         <legend>Upload to the Basecamp draft</legend>
         <label><input type="checkbox" checked={zip} onChange={e => setZip(e.target.checked)} /> Evidence ZIP</label>
-        {review.items.some(item => item.recording) &&
-          <label><input type="checkbox" checked={video} onChange={e => setVideo(e.target.checked)} /> Replay MP4 {includeVoice ? '(with recorded voice)' : '(muted)'}</label>}
+        {videos.length > 0 &&
+          <label><input type="checkbox" checked={video} onChange={e => setVideo(e.target.checked)} /> Tab video (WebM, with its recorded sound)</label>}
       </fieldset>}
       <button className="btn btn-primary" type="button" disabled={busy} onClick={open}>
         {busy ? (tracker === 'clipboard' ? 'Copying…' : 'Opening…') : buttons[tracker]}
@@ -98,7 +115,7 @@ export function TrackerDraft({ tracker, address, review, includeVoice, autoOpen 
         <button type="button" className="btn btn-secondary" onClick={async () => {
           if (await copyField(basecampNotes(review), 'Notes')) setStatus('Notes copied.');
         }}>Copy notes</button>
-        <p>Use Save evidence ZIP or Save replay as MP4 under Attachments.</p>
+        <p>Use Save evidence ZIP under Attachments. It holds the tab video when you recorded one.</p>
       </details>}
       {manual && (
         <>
