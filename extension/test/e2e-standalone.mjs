@@ -175,7 +175,52 @@ try {
     throw new Error(`A cancelled recording left ${saved} capture(s) and ${context.pages().length - pagesBefore} new page(s)`);
   }
 
-  await recordBtn.click();
+  const shots = process.env.LENS_E2E_SHOTS;
+  // Instant replay: the site stays watched after the first recording. A failure with no recording
+  // running shows in the panel, and one button saves what just happened and opens it.
+  const siteCard = panel.getByRole('region', { name: 'This site' });
+  await appPage.getByTestId('pay-now').click();
+  await appPage.getByText('Status 500').waitFor({ timeout: 5_000 });
+  await siteCard.getByRole('status').filter({ hasText: 'HTTP 500' }).waitFor({ timeout: 10_000 });
+  if (shots) await panel.screenshot({ path: join(shots, 'panel-instant-replay.png') });
+  const instantPromise = context.waitForEvent('page', { predicate: (p) => p.url().includes('/replay.html'), timeout: 15_000 });
+  await siteCard.getByRole('button', { name: 'Instant replay' }).click();
+  const instant = await instantPromise;
+  await instant.getByRole('button', { name: 'Review and export' }).waitFor({ timeout: 15_000 });
+  if (shots) await instant.screenshot({ path: join(shots, 'editor-instant-replay.png') });
+  const moment = await panel.evaluate(
+    () =>
+      new Promise((done, fail) => {
+        const open = indexedDB.open('sirv-lens-v1');
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const all = open.result.transaction('captures').objectStore('captures').getAll();
+          all.onsuccess = () => done(all.result.map((c) => `${c.kind}:${Boolean(c.recording)}`).join());
+          all.onerror = () => fail(all.error);
+        };
+      }),
+  );
+  if (moment !== 'moment:true') throw new Error(`An instant replay saved "${moment}", not one moment with a replay`);
+  await instant.close();
+  await siteCard.getByRole('status').waitFor({ state: 'detached', timeout: 10_000 });
+  if (shots) await panel.screenshot({ path: join(shots, 'panel-watched-compact.png') });
+
+  // The watched site is in Settings, and "Stop watching" in the panel ends the reading of it.
+  const watched = await context.newPage();
+  await watched.goto(`chrome-extension://${extensionId}/options.html#about`);
+  const watchedSites = watched.getByRole('region', { name: 'Watched sites' });
+  await watchedSites.getByRole('listitem').filter({ hasText: `127.0.0.1:${port}` }).waitFor({ timeout: 5_000 });
+  if (shots) await watched.screenshot({ path: join(shots, 'settings-watched-sites.png') });
+  await siteCard.getByRole('button', { name: 'Change the recording options' }).click();
+  await siteCard.getByRole('button', { name: /^Stop watching/ }).click();
+  const watchAgain = siteCard.getByRole('button', { name: 'Record this site' });
+  await watchAgain.waitFor({ timeout: 10_000 });
+  await watched.reload();
+  await watchedSites.waitFor({ timeout: 5_000 });
+  if (await watchedSites.getByRole('listitem').count()) throw new Error('Settings still lists a site that Lens stopped watching');
+  await watched.close();
+
+  await watchAgain.click();
   await stopBtn.waitFor({ timeout: 10_000 });
 
   // Trigger failing action on fixture site
@@ -207,7 +252,6 @@ try {
   // Create frozen review
   const createBtn = reviewPage.getByRole('button', { name: 'Create review' });
   await createBtn.waitFor({ timeout: 10_000 });
-  const shots = process.env.LENS_E2E_SHOTS;
   /** Pictures of the review page for a look at its design: a desktop window in both themes, and a phone width. */
   const reviewShots = async (name) => {
     for (const [suffix, width, colorScheme] of [['dark', 1032, 'dark'], ['light', 1032, 'light'], ['phone', 400, 'light']]) {

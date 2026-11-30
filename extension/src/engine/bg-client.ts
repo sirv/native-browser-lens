@@ -1,5 +1,6 @@
 import type { BlobRef } from '@/protocol/BlobRef';
 import type { Capture } from '@/protocol/Capture';
+import type { Edits } from '@/protocol/Edits';
 import type { NewCapture } from '@/protocol/NewCapture';
 import type { NewVoiceNote } from '@/protocol/NewVoiceNote';
 import type { PrivacySettings } from '@/protocol/PrivacySettings';
@@ -14,6 +15,7 @@ import {
   listProjects,
   pruneStorage,
   putBlob,
+  saveEdits,
 } from './db';
 
 const DEFAULT_PRIVACY: PrivacySettings = {
@@ -28,6 +30,7 @@ type BgRequest =
   | { method: 'getPrivacySettings' }
   | { method: 'announce'; params: unknown }
   | { method: 'createCapture'; params: NewCapture }
+  | { method: 'saveEdits'; params: { capture: number; edits: Edits } }
   | { method: 'addVoiceNote'; params: NewVoiceNote }
   | { method: 'getStorage' }
   | { method: 'pruneStorage'; params: { olderThanDays: number; filedOnly: boolean } };
@@ -38,7 +41,7 @@ type BgReply<M extends BgRequest['method']> = M extends 'hello'
     ? Project[]
     : M extends 'getPrivacySettings'
       ? PrivacySettings
-      : M extends 'createCapture'
+      : M extends 'createCapture' | 'saveEdits'
         ? Capture
         : M extends 'addVoiceNote'
           ? VoiceNote
@@ -77,6 +80,8 @@ export class BackgroundLensClient {
         return undefined as BgReply<M>;
       case 'createCapture':
         return (await createCapture(r.params)) as BgReply<M>;
+      case 'saveEdits':
+        return (await saveEdits(r.params.capture, r.params.edits)) as BgReply<M>;
       case 'addVoiceNote':
         return (await addVoiceNote(r.params)) as BgReply<M>;
       case 'getStorage':

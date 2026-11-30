@@ -463,6 +463,20 @@
 .storage-bar span {
   min-width: 0;
 }
+.watched-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.watched-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
 .storage-list {
   display: grid;
   gap: 4px;

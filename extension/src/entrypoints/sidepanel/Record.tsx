@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { addVoiceNote as persistVoiceNote } from '@/engine/db';
 import type { LensClient } from '@/lens-client';
 import { NO_ANSWER, send, type CaptureResult, type RecordedVideoRef, type SessionLive, type SessionStart, type TabStatus } from '@/messages';
-import { AlertIcon, FlagIcon, MicIcon, StopIcon } from '@/ui/icons';
+import { AlertIcon, FlagIcon, MicIcon, ReplayIcon, StopIcon } from '@/ui/icons';
 import { recordTabVideo, VideoCancelled, type RecordedVideo, type VideoRecording } from '@/video';
 import { MicrophoneBlocked, record, toWav, type Recording } from '@/voice';
 import { purge, spool, spooled, unspool } from '@/voice-spool';
@@ -183,6 +183,7 @@ export function RecordControls({
   onProblem,
   onAllow,
   onPause,
+  onUnwatch,
   onRefresh,
 }: {
   client: LensClient;
@@ -196,6 +197,8 @@ export function RecordControls({
   onAllow: () => Promise<TabStatus | null>;
   /** Pauses or resumes Lens on all sites. */
   onPause: () => void;
+  /** Lens stops watching this site. */
+  onUnwatch: () => void;
   onRefresh: () => void;
 }) {
   const [voice, setVoice] = useStored('lens.voice', true);
@@ -342,16 +345,16 @@ export function RecordControls({
     }
   }
 
-  /** The last ten minutes of this tab as a capture; the list then opens it. */
-  async function saveMoment() {
+  /** What this watched tab did in the last minutes: the background saves it and opens it. */
+  async function instantReplay() {
     if (busy || tabId === null) return;
     setBusy(true);
     onProblem(null);
     try {
-      const saved = (await send<CaptureResult>({ kind: 'captureMoment', tabId })) ?? NO_ANSWER;
-      if (!saved.ok) onProblem(`The last 10 minutes were not saved: ${saved.error}`);
+      const saved = (await send<CaptureResult>({ kind: 'instantReplay', tabId })) ?? NO_ANSWER;
+      if (!saved.ok) onProblem(`The instant replay was not saved: ${saved.error}`);
     } catch (error) {
-      onProblem(`The last 10 minutes were not saved: ${(error as Error).message}`);
+      onProblem(`The instant replay was not saved: ${(error as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -718,13 +721,36 @@ export function RecordControls({
       {large && collecting && <Keys letter="R" />}
     </button>
   );
+  const seen = site.lastError
+    ? `Lens saw ${site.lastError.text} at ${new Date(site.lastError.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
+    : null;
+  /** A watched site: what just happened is in memory, and this saves it. */
+  const replay = (large: boolean) =>
+    collecting && (
+      <div className="replay" data-large={large || undefined}>
+        <button
+          type="button"
+          className={`btn btn-secondary record-go${large ? ' btn-lg btn-block' : ' btn-sm'}`}
+          onClick={() => void instantReplay()}
+          disabled={busy}
+          title={`Save what just happened in this tab (${shortcutText('S')})`}
+        >
+          <ReplayIcon />
+          Instant replay
+          {large && <Keys letter="S" />}
+        </button>
+        <span className="small muted" role={seen ? 'status' : undefined} data-tone={seen ? 'warning' : undefined}>
+          {seen ?? 'Lens keeps the last 10 minutes of this tab.'}
+        </span>
+      </div>
+    );
   const links = collecting ? (
-    <button type="button" className="link small" onClick={() => void saveMoment()} disabled={busy}>
-      Missed the moment? Save the last 10 minutes
+    <button type="button" className="link small" onClick={onUnwatch} disabled={busy}>
+      Stop watching {host}
     </button>
   ) : (
     <button type="button" className="link small" onClick={() => void onAllow()} disabled={busy}>
-      Read this site without a recording
+      Watch this site for an instant replay
     </button>
   );
   const below = (
@@ -807,6 +833,7 @@ export function RecordControls({
           {recordButton(false)}
         </div>
         {asks}
+        {replay(false)}
         {optionsOpen && (
           <div id="record-options" className="record-more">
             {options}
@@ -847,6 +874,7 @@ export function RecordControls({
       </div>
       {recordButton(true)}
       {asks}
+      {replay(true)}
       {options}
       {links}
       {below}

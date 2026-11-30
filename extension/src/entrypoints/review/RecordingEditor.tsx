@@ -956,6 +956,12 @@ export function RecordingEditor({
           />
         )}
         {video && <VideoCapturePreview client={client} video={video} name={`capture-${capture.id}`} />}
+        {capture.kind === 'moment' && edits.trimStart !== null && span && (
+          <p className="small muted" role="note">
+            An instant replay starts shortly before the problem. Lens saved {clock(span.end - span.start)}: drag the
+            start handle or reset the trim to keep more.
+          </p>
+        )}
         {(edits.cuts.length > 0 || trimmed) && (
           <p className="small muted">
             Only the kept parts leave. The replay of each part starts from the page as it was then.

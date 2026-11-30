@@ -662,6 +662,20 @@
 .record-go {
   position: relative;
 }
+/* Instant replay: its button, and what it saves (or the error Lens just saw). */
+.replay {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.replay[data-large] {
+  display: grid;
+  gap: 6px;
+}
+.replay [data-tone='warning'] {
+  color: var(--warning-foreground);
+  font-weight: 500;
+}
 .record-go .keys {
   position: absolute;
   right: 12px;

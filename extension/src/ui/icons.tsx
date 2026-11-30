@@ -4,6 +4,7 @@ import {
   ArrowLeft01Icon,
   ArrowRight01Icon,
   ArrowTurnBackwardIcon,
+  Backward01Icon,
   Camera01Icon,
   CheckmarkCircle02Icon,
   Compass01Icon,
@@ -96,6 +97,7 @@ export const ViewIcon = make(ViewGlyph);
 // Side panel and microphone page.
 import { Flag02Icon, MicOff01Icon } from '@hugeicons/core-free-icons';
 export const FlagIcon = make(Flag02Icon);
+export const ReplayIcon = make(Backward01Icon);
 export const MicOffIcon = make(MicOff01Icon);
 // The settings sections that have no icon above.
 import { HardDriveIcon, InformationCircleIcon } from '@hugeicons/core-free-icons';

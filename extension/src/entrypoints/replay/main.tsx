@@ -87,7 +87,7 @@ function Recording({ id }: { id: number }) {
               (capture
                 ? [
                     ...(title ? [site, time] : []),
-                    session ? clock(capture.createdAt - capture.startedAt) : 'the minutes before the capture',
+                    session ? clock(capture.createdAt - capture.startedAt) : 'instant replay',
                     'inputs masked',
                     ...(voice.length ? ['with your voice'] : []),
                   ].join(' · ')

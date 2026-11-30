@@ -21,7 +21,7 @@ import {
 } from '@/engine/mcp-sync';
 import { getSpeechConfig, type SpeechConfig } from '@/engine/speech';
 import { LensClient } from '@/lens-client';
-import { sitePattern } from '@/messages';
+import { sitePattern, stopWatching } from '@/messages';
 import type { DestinationSettings } from '@/protocol/DestinationSettings';
 import type { SpeechStatus } from '@/protocol/SpeechStatus';
 import type { StorageUsage } from '@/protocol/StorageUsage';
@@ -458,6 +458,7 @@ function Settings() {
                   </a>
                 </p>
               </section>
+              <WatchedSites client={client} />
             </div>
           </>
         )}
@@ -1240,6 +1241,40 @@ function CodingAgents() {
       )}
       {saved && !problem && <Saved />}
       {problem && <Problem text={problem} />}
+    </section>
+  );
+}
+
+/** The sites Lens reads while the person browses them, each with its way out. */
+function WatchedSites({ client }: { client: LensClient }) {
+  const [sites, setSites] = useState<string[] | null>(null);
+  const load = useCallback(async () => {
+    const projects = await client.request({ method: 'listProjects' });
+    const origins = projects.filter((p) => p.enabled).flatMap((p) => p.origins);
+    const granted = await Promise.all(origins.map((o) => browser.permissions.contains({ origins: [sitePattern(o)] })));
+    setSites(origins.filter((_, i) => granted[i]));
+  }, [client]);
+  useLoadOnFocus(load);
+  return (
+    <section className="card settings-section" aria-label="Watched sites">
+      <h3>Watched sites</h3>
+      <p className="small muted">
+        Lens reads these sites while you browse them. It keeps the last 10 minutes of each tab in memory, so an instant
+        replay can save a problem after it happened. Nothing is saved until you record or save a replay.
+      </p>
+      {sites?.length === 0 && <p className="small">No site yet. Record a site from the side panel to add it.</p>}
+      {sites && sites.length > 0 && (
+        <ul className="watched-list small">
+          {sites.map((origin) => (
+            <li key={origin}>
+              <span title={origin}>{new URL(origin).host}</span>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void stopWatching(client, origin).then(load)}>
+                Stop watching
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

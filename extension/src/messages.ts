@@ -1,6 +1,7 @@
 import type { BlobRef } from './protocol/BlobRef';
 import type { Capture } from './protocol/Capture';
 import type { CaptureMode } from './protocol/CaptureMode';
+import type { LensClient } from './lens-client';
 
 /** An uploaded tab video from getDisplayMedia, attached to the recording on Stop. */
 export type RecordedVideoRef = { blob: BlobRef; startedAt: number; truncated: boolean };
@@ -23,8 +24,8 @@ export type BackgroundRequest =
   | { kind: 'lensReachable' }
   /** What the tab's running recording holds so far: a `SessionLive`, or null when none runs. */
   | { kind: 'sessionLive'; tabId: number }
-  /** Saves the last ten minutes of a collected tab as a capture: a `CaptureResult`. */
-  | { kind: 'captureMoment'; tabId: number };
+  /** Instant replay: saves what a watched tab did in the last minutes and opens it: a `CaptureResult`. */
+  | { kind: 'instantReplay'; tabId: number };
 
 export interface SessionLive {
   steps: number;
@@ -79,6 +80,8 @@ export interface TabStatus {
    * that was open before its site was allowed and the browser kept the recorder out: a reload fixes it.
    */
   recorder: boolean | null;
+  /** The last server error or script error of a watched tab with no recording, in its last ten minutes. */
+  lastError?: { at: number; text: string } | null;
   /** The page shows a large canvas or a video, which the DOM recording replays blank. */
   hasHeavyMedia?: boolean;
 }
@@ -111,6 +114,17 @@ export function sitePattern(origin: string): string {
   if (!import.meta.env.FIREFOX) return `${origin}/*`;
   const { protocol, hostname } = new URL(origin);
   return `${protocol}//${hostname}/*`;
+}
+
+/** Lens stops watching a site: its project goes, or loses that origin. The browser's grant stays. */
+export async function stopWatching(client: LensClient, origin: string) {
+  for (const project of await client.request({ method: 'listProjects' })) {
+    if (!project.origins.includes(origin)) continue;
+    const origins = project.origins.filter((o) => o !== origin);
+    if (origins.length) await client.request({ method: 'saveProject', params: { ...project, origins } });
+    else await client.request({ method: 'deleteProject', params: { id: project.id } });
+  }
+  await send({ kind: 'projectsChanged' });
 }
 
 export function originOf(url: string | undefined): string | null {

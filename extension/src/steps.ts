@@ -64,11 +64,33 @@ function cancelled(e: EvidenceEvent): boolean {
   return e.data.canceled === true || /NS_BINDING_ABORTED|ERR_ABORTED|NS_ERROR_ABORT/.test(text);
 }
 
+/** An event as the buffer holds it: its data can be anything a page sent. */
+type Loose = { timestamp: number; kind: string; data: unknown };
+const failed = (e: EvidenceEvent) =>
+  Boolean(e.data) && ((e.kind === 'response' && Number(e.data.status) >= 400) || (e.kind === 'networkFailure' && !cancelled(e)));
+
 /** How many requests failed: an answer of 400 or more, or no answer. The rule of `stepsOf`. */
-export function failedRequests(events: { timestamp: number; kind: string; data: unknown }[]): number {
-  return (events as EvidenceEvent[]).filter(
-    (e) => e.data && ((e.kind === 'response' && Number(e.data.status) >= 400) || (e.kind === 'networkFailure' && !cancelled(e))),
-  ).length;
+export function failedRequests(events: Loose[]): number {
+  return (events as EvidenceEvent[]).filter(failed).length;
+}
+
+/**
+ * An error worth a sign on the toolbar while nobody records: the server failed (500 or more) or a
+ * script threw. A 404 or a 401 is too common on a page that works.
+ */
+export function pageError(e: Loose): string | null {
+  if (e.kind === 'exception') return 'a script error';
+  const status = Number((e as EvidenceEvent).data?.status);
+  return e.kind === 'response' && status >= 500 ? `HTTP ${status}` : null;
+}
+
+/** An instant replay shows this much; the editor's start handle gives the rest. */
+export const REPLAY_KEEP_MS = 2 * 60_000;
+const BEFORE_FAILURE_MS = 30_000;
+/** Where an instant replay that ends at `end` starts: two minutes back, or 30 s before its last failure when that is earlier. */
+export function instantReplayStart(end: number, events: Loose[]): number {
+  const failures = (events as EvidenceEvent[]).filter((e) => failed(e) || e.kind === 'exception').map((e) => e.timestamp);
+  return Math.min(end - REPLAY_KEEP_MS, failures.length ? Math.max(...failures) - BEFORE_FAILURE_MS : Infinity);
 }
 
 /**

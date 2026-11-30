@@ -19,7 +19,7 @@ import {
   type SessionStart,
   type TabStatus,
 } from '@/messages';
-import { describeAction, failedRequests } from '@/steps';
+import { describeAction, failedRequests, instantReplayStart, pageError } from '@/steps';
 import type { Project } from '@/protocol/Project';
 import type { JsonValue } from '@/protocol/serde_json/JsonValue';
 import type { CoverageGap } from '@/protocol/CoverageGap';
@@ -100,7 +100,20 @@ export default defineBackground(() => {
       batches.set(tabId, batch);
       if (kind === 'actions') void flushEvidence();
     };
-  buffer.onAdd = tap('events');
+  const spoolEvents = tap('events');
+  /** The last server error or script error of each watched tab: the toolbar and the panel point at it. */
+  const lastError = new Map<number, { at: number; text: string }>();
+  const ERROR_HINT_MS = 60_000;
+  buffer.onAdd = (tabId, items) => {
+    spoolEvents(tabId, items);
+    const text = items.map(pageError).findLast((found) => found !== null);
+    // A recording has its own count of failures in the panel.
+    if (!text || sessions.has(tabId)) return;
+    lastError.set(tabId, { at: Date.now(), text });
+    tabBadge(tabId);
+    setTimeout(() => tabBadge(tabId), ERROR_HINT_MS + 500);
+    void broadcast({ kind: 'tabChanged', tabId });
+  };
   actions.onAdd = tap('actions');
   replay.onAdd = tap('replay');
   shots.onAdd = tap('shots');
@@ -206,6 +219,12 @@ export default defineBackground(() => {
   }
 
   async function syncNow(tabId: number) {
+    await syncCollection(tabId);
+    // A navigation resets the tab's own badge: it is set again after each sync.
+    tabBadge(tabId);
+  }
+
+  async function syncCollection(tabId: number): Promise<void> {
     if (!(await allowed(tabId))) {
       // The person took this site away (removed its grant, or turned its project off): that is
       // no redirect, so the recording ends, microphone and all.
@@ -251,7 +270,7 @@ export default defineBackground(() => {
     }
     // The tab moved on during the attach: the same choice as above, so a recording that went to
     // another site (a redirect) waits there instead of ending.
-    if (!(await allowed(tabId))) return syncNow(tabId);
+    if (!(await allowed(tabId))) return syncCollection(tabId);
   }
 
   /**
@@ -272,6 +291,7 @@ export default defineBackground(() => {
   let alarmChecked = false;
   function checkpoint() {
     badge();
+    for (const tabId of urls.keys()) tabBadge(tabId);
     const now: Checkpoint = { sessions: [...sessions], offProject: [...offProject], voiced: [...voiced] };
     const text = JSON.stringify(now);
     if (text !== saved) {
@@ -382,6 +402,7 @@ export default defineBackground(() => {
     shots.clear(tabId);
     cancelShot(tabId);
     sessions.delete(tabId);
+    lastError.delete(tabId);
     offProject.delete(tabId);
     keptVoice.delete(tabId);
     void endMicrophone(tabId, 'mic-cancel');
@@ -532,6 +553,7 @@ export default defineBackground(() => {
       mode: buffer.mode(tabId) ?? null,
       debuggerDeclined: deep?.isDeclined() || undefined,
       recorder: buffer.mode(tabId) === undefined ? null : await recorderRuns(tabId),
+      lastError: collecting(tabId) && !sessions.has(tabId) ? (lastError.get(tabId) ?? null) : null,
       hasHeavyMedia: collecting(tabId) ? await detectHeavyMedia(tabId) : undefined,
     };
   }
@@ -744,6 +766,17 @@ export default defineBackground(() => {
     flash = { text, color, until: Date.now() + 1500 };
     badge();
   }
+  /**
+   * A watched tab says so on the toolbar icon: a dot, or "!" for a minute after an error. While a
+   * recording runs, every tab shows its timer.
+   */
+  function tabBadge(tabId: number) {
+    const error = lastError.get(tabId);
+    const text = sessions.size > 0 || !collecting(tabId) ? null : error && Date.now() - error.at < ERROR_HINT_MS ? '!' : '•';
+    if (text) void browser.action.setBadgeBackgroundColor({ tabId, color: text === '!' ? '#d97706' : '#64748b' }).catch(() => {});
+    // null gives the tab the badge of all tabs again.
+    void browser.action.setBadgeText({ tabId, text: text as string }).catch(() => {});
+  }
 
   /** A marker at this moment of the tab's recording, in its evidence and its replay. */
   function dropMarker(tabId: number, label?: string): { ok: true; at: number } | { ok: false; error: string } {
@@ -771,6 +804,28 @@ export default defineBackground(() => {
       .catch(() => {});
   }
 
+  /**
+   * Instant replay: what a watched tab did in the last minutes, saved and opened. The replay
+   * starts two minutes back, or before the last failure; the editor's start handle gives the rest.
+   */
+  async function instantReplay(tabId: number): Promise<CaptureResult> {
+    if (sessions.has(tabId)) return { ok: false, error: 'A recording runs in this tab. Stop it to save it.' };
+    if (!collecting(tabId)) return { ok: false, error: 'Lens does not watch this site yet.' };
+    const end = Date.now();
+    const start = instantReplayStart(end, buffer.snapshot(tabId, end - WINDOW_MS)?.events ?? []);
+    const result = await capture(tabId, null);
+    if (!result.ok) return result;
+    lastError.delete(tabId);
+    let saved = result.capture;
+    if (saved.recording && start > saved.startedAt + 1000) {
+      saved = await client()
+        .request({ method: 'saveEdits', params: { capture: saved.id, edits: { ...saved.edits, trimStart: start } } })
+        .catch(() => saved);
+    }
+    await openRecordedTab(saved, tabId);
+    return { ok: true, capture: saved };
+  }
+
   /** The recording shortcuts: they work with the panel closed too. A refusal shows "!" on the badge. */
   function shortcut(command: string, tabId: number) {
     const refused = (result: { ok: boolean }) => void (result.ok || flashBadge('!', '#6b7280'));
@@ -785,6 +840,8 @@ export default defineBackground(() => {
         .then(refused, () => refused({ ok: false }));
     } else if (command === 'drop-marker') {
       void ready.then(() => refused(dropMarker(tabId)));
+    } else if (command === 'instant-replay') {
+      void ready.then(() => instantReplay(tabId)).then(refused, () => refused({ ok: false }));
     }
   }
   /** Tabs whose microphone is ending: it stays theirs until its WAV is read, so no new start takes it. */
@@ -1055,7 +1112,7 @@ export default defineBackground(() => {
       return true;
     }
     // Broadcasts of other pages (a review's 'annotated') are not for this script.
-    if (!['discardSession', 'tabStatus', 'lensReachable', 'projectsChanged', 'dropMarker', 'resumeDebugger', 'sessionLive', 'captureMoment'].includes(message.kind)) return;
+    if (!['discardSession', 'tabStatus', 'lensReachable', 'projectsChanged', 'dropMarker', 'resumeDebugger', 'sessionLive', 'instantReplay'].includes(message.kind)) return;
     const work = ready.then((): Promise<unknown> =>
       message.kind === 'dropMarker'
         ? Promise.resolve(dropMarker(message.tabId, message.label))
@@ -1065,10 +1122,8 @@ export default defineBackground(() => {
             ? status(message.tabId)
             : message.kind === 'sessionLive'
               ? sessionLive(message.tabId)
-              : message.kind === 'captureMoment'
-                ? buffer.mode(message.tabId) === undefined
-                  ? Promise.resolve({ ok: false, error: 'Lens does not collect on this site yet.' })
-                  : capture(message.tabId, null)
+              : message.kind === 'instantReplay'
+                ? instantReplay(message.tabId)
             : message.kind === 'resumeDebugger'
               ? resumeDebugger(message.tabId)
               : message.kind === 'lensReachable'

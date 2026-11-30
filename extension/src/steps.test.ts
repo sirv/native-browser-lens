@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failedRequests, stepsOf } from './steps';
+import { failedRequests, instantReplayStart, pageError, stepsOf } from './steps';
 import type { Action } from './protocol/Action';
 
 const page = 'https://app.test/assets';
@@ -52,5 +52,31 @@ describe('failedRequests', () => {
         { timestamp: 6, kind: 'response', data: null },
       ]),
     ).toBe(2);
+  });
+});
+
+describe('pageError', () => {
+  it('names a server failure and a script error, not a 404 or a console line', () => {
+    expect(pageError({ timestamp: 1, kind: 'response', data: { status: 503 } })).toBe('HTTP 503');
+    expect(pageError({ timestamp: 1, kind: 'exception', data: { text: 'boom' } })).toBe('a script error');
+    expect(pageError({ timestamp: 1, kind: 'response', data: { status: 404 } })).toBeNull();
+    expect(pageError({ timestamp: 1, kind: 'console', data: { level: 'error', text: 'boom' } })).toBeNull();
+  });
+});
+
+describe('instantReplayStart', () => {
+  const end = 600_000;
+  it('starts two minutes back when nothing failed, or the failure is in those minutes', () => {
+    expect(instantReplayStart(end, [])).toBe(480_000);
+    expect(instantReplayStart(end, [{ timestamp: 590_000, kind: 'response', data: { status: 500 } }])).toBe(480_000);
+  });
+  it('starts 30 s before the last failure when that is earlier', () => {
+    expect(
+      instantReplayStart(end, [
+        { timestamp: 100_000, kind: 'exception', data: { text: 'old' } },
+        { timestamp: 300_000, kind: 'response', data: { status: 422 } },
+        { timestamp: 590_000, kind: 'response', data: { status: 200 } },
+      ]),
+    ).toBe(270_000);
   });
 });

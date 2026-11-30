@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LensClient } from '@/lens-client';
-import { originOf, send, sitePattern, type Broadcast, type TabStatus } from '@/messages';
+import { originOf, send, sitePattern, stopWatching, type Broadcast, type TabStatus } from '@/messages';
 import type { Capture } from '@/protocol/Capture';
 import type { Hello } from '@/protocol/Hello';
 import type { ObservationSummary } from '@/protocol/ObservationSummary';
@@ -179,6 +179,10 @@ export function App() {
             onProblem={setProblem}
             onAllow={track}
             onPause={() => void togglePaused().catch((error: Error) => setProblem(error.message))}
+            onUnwatch={() =>
+              site?.origin &&
+              void stopWatching(client, site.origin).then(refreshSite, (error: Error) => setProblem(error.message))
+            }
             onRefresh={() => void refreshSite()}
           />
 

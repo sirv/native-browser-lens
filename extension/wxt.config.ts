@@ -109,6 +109,10 @@ export default defineConfig({
           suggested_key: { default: 'Alt+Shift+M' },
           description: 'Drop a timestamped marker during recording',
         },
+        'instant-replay': {
+          suggested_key: { default: 'Alt+Shift+S' },
+          description: 'Save an instant replay of the current tab',
+        },
       },
       // The key pins the unpacked development ID that `lens register` allows. Store builds drop it.
       ...(firefox
