@@ -46,22 +46,37 @@ export class EvidenceBuffer {
     return this.tabs.get(tabId)?.mode;
   }
 
+  /** Whether any tab is collected. */
+  get watching(): boolean {
+    return this.tabs.size > 0;
+  }
+
   /** A new document in the tab: the old page's evidence no longer describes what is on screen. */
   reset(tabId: number) {
     const entry = this.tabs.get(tabId);
     if (entry) Object.assign(entry, { events: [], size: 0, gaps: [], dropped: {} });
   }
 
-  record(tabId: number, kind: string, data: Record<string, unknown>) {
+  /**
+   * `at`: when it happened, for an event learned later (the console of a watched tab, read when
+   * the person saves). It goes in its place in time, and only once.
+   */
+  record(tabId: number, kind: string, data: Record<string, unknown>, at?: number) {
     const entry = this.tabs.get(tabId);
     if (!entry) return;
-    let event: EvidenceEvent = { timestamp: this.now(), kind, data: sanitize(data) as EvidenceEvent['data'] };
+    let event: EvidenceEvent = { timestamp: at ?? this.now(), kind, data: sanitize(data) as EvidenceEvent['data'] };
     let size = bytes(event);
     if (size > MAX_EVENT_BYTES) {
       event = { timestamp: event.timestamp, kind, data: { omission: `Event of ${size} bytes exceeds 24 KiB` } };
       size = bytes(event);
     }
-    entry.events.push({ event, size });
+    if (at === undefined) entry.events.push({ event, size });
+    else {
+      const same = JSON.stringify(event);
+      if (entry.events.some((e) => e.event.timestamp === at && JSON.stringify(e.event) === same)) return;
+      const later = entry.events.findIndex((e) => e.event.timestamp > at);
+      entry.events.splice(later < 0 ? entry.events.length : later, 0, { event, size });
+    }
     entry.size += size;
     this.onAdd?.(tabId, [event]);
     this.prune(tabId, entry);

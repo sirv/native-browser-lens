@@ -77,9 +77,12 @@ export default defineConfig({
         'tabs',
         'scripting',
         'activeTab',
-        // Wakes the background during a recording (see background.ts); it shows no warning.
+        // Wakes the background during a recording or a watch (see background.ts); it shows no warning.
         'alarms',
-        ...(firefox ? ['webRequest'] : ['sidePanel', 'debugger', 'favicon', 'offscreen']),
+        // The network of a watched site, read only and only on the sites the person added. In
+        // Chrome a recording reads it through the debugger instead.
+        'webRequest',
+        ...(firefox ? [] : ['sidePanel', 'debugger', 'favicon', 'offscreen']),
       ],
       // Allow WebAssembly for in-browser Whisper (WebGPU / WASM) transcription.
       content_security_policy: {

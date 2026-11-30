@@ -87,6 +87,8 @@ const same = (a: string, b: string, part: 'origin' | 'host') => {
  */
 export class DeepCollector {
   private readonly attached = new Set<number>();
+  /** Tabs attached only while a watched tab is saved: for its picture, and its console so far. */
+  private readonly brief = new Set<number>();
   /** The person clicked Cancel on Chrome's debugging bar: stay detached across all tabs until they explicitly reconnect or start a recording. */
   private declinedAll = false;
   private readonly requests = new Map<string, Request>();
@@ -144,7 +146,11 @@ export class DeepCollector {
     this.declinedAll = value;
   }
 
-  async attach(tabId: number) {
+  /**
+   * `brief`: for the save of a watched tab. Chrome then tells the console lines the page wrote
+   * so far, each with its own time; the network and the log stay off.
+   */
+  async attach(tabId: number, brief = false) {
     if (this.declinedAll || this.attached.has(tabId)) return;
     const target = { tabId };
     await browser.debugger.attach(target, '1.3');
@@ -153,13 +159,15 @@ export class DeepCollector {
       return;
     }
     this.attached.add(tabId);
+    if (brief) this.brief.add(tabId);
     try {
-      for (const domain of ['Network.enable', 'Runtime.enable', 'Log.enable']) {
+      for (const domain of brief ? ['Runtime.enable'] : ['Network.enable', 'Runtime.enable', 'Log.enable']) {
         await browser.debugger.sendCommand(target, domain);
       }
     } catch (error) {
       // Half attached collects nothing but shows the debugging bar: let go of the tab.
       this.attached.delete(tabId);
+      this.brief.delete(tabId);
       await browser.debugger.detach(target).catch(() => {});
       throw error;
     }
@@ -196,6 +204,7 @@ export class DeepCollector {
   }
 
   async detach(tabId: number) {
+    this.brief.delete(tabId);
     if (!this.attached.delete(tabId)) return;
     for (const map of [this.requests, this.sockets]) for (const key of map.keys()) if (key.startsWith(`${tabId}:`)) map.delete(key);
     await browser.debugger.detach({ tabId }).catch(() => {});
@@ -326,13 +335,16 @@ export class DeepCollector {
         this.buffer.record(tabId, 'webSocketClosed', { requestId: p.requestId });
         break;
       case 'Runtime.consoleAPICalled':
-        this.buffer.record(tabId, 'console', {
-          level: p.type,
-          text: (p.args ?? []).map(describe).join(' '),
-          location: topFrame(p.stackTrace),
-        });
+        this.buffer.record(
+          tabId,
+          'console',
+          { level: p.type, text: (p.args ?? []).map(describe).join(' '), location: topFrame(p.stackTrace) },
+          this.brief.has(tabId) && Number.isFinite(p.timestamp) ? Math.round(p.timestamp) : undefined,
+        );
         break;
       case 'Runtime.exceptionThrown': {
+        // A watched page told of its script errors as they happened (see hearErrors in the background).
+        if (this.brief.has(tabId)) break;
         const details = p.exceptionDetails ?? {};
         this.buffer.record(tabId, 'exception', {
           text: details.exception?.description ?? details.text,

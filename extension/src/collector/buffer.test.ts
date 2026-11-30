@@ -40,6 +40,26 @@ describe('EvidenceBuffer', () => {
   });
 });
 
+describe('EvidenceBuffer, an event learned later', () => {
+  it('goes in its place in time, and only once', () => {
+    let now = 1000;
+    const buffer = new EvidenceBuffer(() => now);
+    buffer.start(1, 'limited');
+    buffer.record(1, 'response', { status: 200 });
+    now = 3000;
+    buffer.record(1, 'response', { status: 500 });
+    buffer.record(1, 'console', { text: 'late' }, 2000);
+    buffer.record(1, 'console', { text: 'late' }, 2000);
+    buffer.record(1, 'console', { text: 'other line, same time' }, 2000);
+    expect(buffer.snapshot(1)!.events.map((e) => [e.timestamp, e.kind])).toEqual([
+      [1000, 'response'],
+      [2000, 'console'],
+      [2000, 'console'],
+      [3000, 'response'],
+    ]);
+  });
+});
+
 describe('ReplayBuffer', () => {
   const meta = (t: number) => ({ type: 4, timestamp: t });
   const full = (t: number) => ({ type: 2, timestamp: t });

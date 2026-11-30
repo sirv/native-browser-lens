@@ -24,7 +24,9 @@ export interface Prepared {
 export type RecorderMessage =
   | { kind: 'lens-action'; action: Action }
   | { kind: 'lens-replay'; events: eventWithTime[] }
-  | { kind: 'lens-should-record' };
+  | { kind: 'lens-should-record' }
+  /** A script error of the page, heard in the page's own world (see `hearErrors` in the background). */
+  | { kind: 'lens-error'; text: string };
 
 // Started by the background (registration: 'runtime'): registered for the granted project sites at
 // document_start, and injected into tabs that were open before. Started with the page, it records
@@ -106,6 +108,9 @@ export default defineContentScript({
       send({ kind: 'lens-replay', events });
     };
     const timer = setInterval(sendReplay, SEND_MS);
+    window.addEventListener('message', (e) => {
+      if (e.source === window && allowed === true && typeof e.data?.lensError === 'string') send({ kind: 'lens-error', text: e.data.lensError });
+    });
     // A click that navigates ends this document before the next send: its last changes and steps
     // go now, while the page is still here.
     const leave = () => {

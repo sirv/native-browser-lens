@@ -175,7 +175,9 @@ export default defineBackground(() => {
         },
       )
     : undefined;
-  if (!deep) new LimitedCollector(buffer, collecting).listen();
+  // The network of a watched tab, without the debugger. A recording in Chrome reads it through the
+  // debugger instead ('deep'), with failed answers and the console.
+  new LimitedCollector(buffer, (tabId) => collecting(tabId) && buffer.mode(tabId) === 'limited').listen();
 
   let projects: Project[] = [];
   let paused = false;
@@ -219,9 +221,11 @@ export default defineBackground(() => {
   }
 
   async function syncNow(tabId: number) {
+    const watched = buffer.watching;
     await syncCollection(tabId);
     // A navigation resets the tab's own badge: it is set again after each sync.
     tabBadge(tabId);
+    if (buffer.watching !== watched) checkpoint();
   }
 
   async function syncCollection(tabId: number): Promise<void> {
@@ -247,16 +251,16 @@ export default defineBackground(() => {
       return;
     }
     offProject.delete(tabId);
-    if (deep?.isDeclined()) {
-      if (buffer.mode(tabId) !== 'screenshotOnly') {
-        void injectRecorder(tabId);
-        buffer.start(tabId, 'screenshotOnly');
-      }
+    if (buffer.mode(tabId) === undefined) await injectRecorder(tabId);
+    // Chrome shows its debugging bar on every tab while the debugger is attached: only a recording
+    // attaches it. A watched tab has the network from webRequest and script errors from the page.
+    if (!deep || !sessions.has(tabId)) {
+      buffer.start(tabId, 'limited');
+      await deep?.detach(tabId);
       return;
     }
-    if (buffer.mode(tabId) !== undefined && (!deep || deep.isAttached(tabId))) return;
-    void injectRecorder(tabId);
-    if (!deep) return buffer.start(tabId, 'limited');
+    if (deep.isDeclined()) return buffer.start(tabId, 'screenshotOnly');
+    if (deep.isAttached(tabId)) return;
     buffer.start(tabId, 'deep');
     try {
       await deep.attach(tabId);
@@ -264,10 +268,7 @@ export default defineBackground(() => {
       buffer.start(tabId, 'screenshotOnly');
       buffer.gap(tabId, 'debugger', `The browser refused the debugger: ${(error as Error).message}`);
     }
-    if (deep.isDeclined()) {
-      buffer.start(tabId, 'screenshotOnly');
-      return;
-    }
+    if (deep.isDeclined()) return buffer.start(tabId, 'screenshotOnly');
     // The tab moved on during the attach: the same choice as above, so a recording that went to
     // another site (a redirect) waits there instead of ending.
     if (!(await allowed(tabId))) return syncCollection(tabId);
@@ -298,10 +299,14 @@ export default defineBackground(() => {
       saved = text;
       void browser.storage.session.set({ [SESSIONS_KEY]: now }).catch(() => {});
     }
-    if (sessions.size > 0 && alive === undefined) {
+    // ponytail: a watched tab keeps the worker like a recording does, so its last minutes stay in
+    // memory while the person reads the page. A worker the browser restarts anyway loses them:
+    // spool the watch like a recording if that shows in use.
+    const wanted = sessions.size > 0 || buffer.watching;
+    if (wanted && alive === undefined) {
       alive = setInterval(() => void browser.runtime.getPlatformInfo().catch(() => {}), 20_000);
       void browser.alarms?.create(SESSIONS_KEY, { periodInMinutes: 0.5 });
-    } else if (sessions.size === 0 && (alive !== undefined || !alarmChecked)) {
+    } else if (!wanted && (alive !== undefined || !alarmChecked)) {
       clearInterval(alive);
       alive = undefined;
       void browser.alarms?.clear(SESSIONS_KEY);
@@ -455,12 +460,40 @@ export default defineBackground(() => {
   }
 
   /** The rrweb recorder, in collected tabs only. Idempotent: the script guards against a second run. */
+  /** When each tab's recorder was put in: it needs a moment before it answers (see recorderRuns). */
+  const injected = new Map<number, number>();
   async function injectRecorder(tabId: number) {
     try {
-      await browser.scripting.executeScript({ target: { tabId }, files: ['/content-scripts/recorder.js'] });
+      // At once, as the registered script starts with the document: a sync never waits for a slow page.
+      await browser.scripting.executeScript({ target: { tabId }, files: ['/content-scripts/recorder.js'], injectImmediately: true });
+      injected.set(tabId, Date.now());
     } catch (error) {
       buffer.gap(tabId, 'recording', `The page refused the recorder: ${(error as Error).message}`);
     }
+  }
+
+  /**
+   * Without the debugger nobody hears a script error. This listener, in the page's own world, tells
+   * the recorder of each one.
+   */
+  function hearErrors(tabId: number) {
+    void browser.scripting
+      .executeScript({
+        target: { tabId },
+        world: 'MAIN',
+        injectImmediately: true,
+        func: () => {
+          const scope = window as Window & { __lensErrors?: boolean };
+          if (scope.__lensErrors) return;
+          scope.__lensErrors = true;
+          const tell = (text: unknown) => window.postMessage({ lensError: String(text).slice(0, 2000) }, '*');
+          addEventListener('error', (e) => {
+            if (e.message) tell(e.filename ? `${e.message} (${e.filename}:${e.lineno})` : e.message);
+          });
+          addEventListener('unhandledrejection', (e) => tell(`Unhandled rejection: ${e.reason?.stack ?? e.reason}`));
+        },
+      })
+      .catch(() => {});
   }
 
   /**
@@ -551,9 +584,10 @@ export default defineBackground(() => {
       projectId: project?.id ?? null,
       permitted: await permitted(origin),
       mode: buffer.mode(tabId) ?? null,
-      debuggerDeclined: deep?.isDeclined() || undefined,
+      debuggerDeclined: (sessions.has(tabId) && deep?.isDeclined()) || undefined,
       recorder: buffer.mode(tabId) === undefined ? null : await recorderRuns(tabId),
-      lastError: collecting(tabId) && !sessions.has(tabId) ? (lastError.get(tabId) ?? null) : null,
+      // As long as an instant replay still holds it.
+      lastError: collecting(tabId) && !sessions.has(tabId) && Date.now() - (lastError.get(tabId)?.at ?? 0) < WINDOW_MS ? lastError.get(tabId) : null,
       hasHeavyMedia: collecting(tabId) ? await detectHeavyMedia(tabId) : undefined,
     };
   }
@@ -583,7 +617,7 @@ export default defineBackground(() => {
   /** Whether the tab's recorder answers. A page still loading gets the benefit of the doubt. */
   async function recorderRuns(tabId: number): Promise<boolean> {
     const tab = await browser.tabs.get(tabId).catch(() => null);
-    if (tab?.status === 'loading') return true;
+    if (tab?.status === 'loading' || Date.now() - (injected.get(tabId) ?? 0) < 2000) return true;
     return Promise.race([
       browser.tabs.sendMessage(tabId, { kind: 'lens-ping' }).then((answer) => answer === true, () => false),
       new Promise<boolean>((done) => setTimeout(() => done(true), 1000)),
@@ -813,7 +847,14 @@ export default defineBackground(() => {
     if (!collecting(tabId)) return { ok: false, error: 'Lens does not watch this site yet.' };
     const end = Date.now();
     const start = instantReplayStart(end, buffer.snapshot(tabId, end - WINDOW_MS)?.events ?? []);
-    const result = await capture(tabId, null);
+    // A watched tab has no debugger: it comes for the picture of the page, and goes again. The
+    // person asked for this, as for a recording, so an earlier Cancel on Chrome's bar is over.
+    if (deep?.isDeclined()) {
+      deep.setDeclined(false);
+      await browser.storage.session.remove(DECLINED_KEY).catch(() => {});
+    }
+    await deep?.attach(tabId, true).catch(() => {});
+    const result = await capture(tabId, null).finally(() => deep?.detach(tabId));
     if (!result.ok) return result;
     lastError.delete(tabId);
     let saved = result.capture;
@@ -922,6 +963,8 @@ export default defineBackground(() => {
     sessions.set(tabId, startedAt);
     holdAll(tabId, startedAt);
     checkpoint();
+    // The recording brings the debugger (Chrome).
+    await sync(tabId, undefined);
     await browser.tabs.sendMessage(tabId, { kind: 'lens-snapshot' }).catch(() => {});
     void broadcast({ kind: 'tabChanged', tabId });
     return { ok: true, startedAt };
@@ -943,6 +986,7 @@ export default defineBackground(() => {
     if (off) stop(tabId);
     await endMicrophone(tabId, 'mic-cancel');
     checkpoint();
+    void sync(tabId, undefined);
     void broadcast({ kind: 'tabChanged', tabId });
     return { ok: true };
   }
@@ -1016,6 +1060,8 @@ export default defineBackground(() => {
     restored.delete(tabId);
     holdAll(tabId, null);
     checkpoint();
+    // The debugger goes with the recording: the tab is watched again.
+    void sync(tabId, undefined);
     void broadcast({ kind: 'tabChanged', tabId });
     try {
       if (!spoken) return result;
@@ -1085,8 +1131,20 @@ export default defineBackground(() => {
       if (tabId === undefined || sender.frameId !== 0) return void reply(false);
       void ready
         .then(() => sync(tabId, url))
-        .then(() => reply(collecting(tabId) && Boolean(projectFor(originOf(url)))), () => reply(false));
+        .then(() => {
+          const records = collecting(tabId) && Boolean(projectFor(originOf(url)));
+          if (records) hearErrors(tabId);
+          reply(records);
+        }, () => reply(false));
       return true;
+    }
+    if (message.kind === 'lens-error') {
+      const tabId = sender.tab?.id;
+      // The debugger of a recording reports script errors itself.
+      if (tabId !== undefined && collecting(tabId) && !deep?.isAttached(tabId)) {
+        buffer.record(tabId, 'exception', { text: message.text, source: 'page' });
+      }
+      return;
     }
     if (message.kind === 'lens-action' || message.kind === 'lens-replay') {
       // The step that woke this worker counts too: it waits for the recordings and the projects.
@@ -1168,6 +1226,7 @@ export default defineBackground(() => {
   browser.tabs.onRemoved.addListener((tabId) => {
     stop(tabId);
     urls.delete(tabId);
+    injected.delete(tabId);
     queues.delete(tabId);
     void deep?.detach(tabId);
   });

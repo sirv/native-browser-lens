@@ -605,7 +605,13 @@ function Hero({ client, capture, onOpen, small = false }: { client: LensClient; 
         <span className="hero-badge num">{captureLabel(capture)}</span>
       </button>
       <div className="hero-meta small muted">
-        {capture.mode === 'limited' && <span>Network answers were not recorded in this browser.</span>}
+        {capture.mode === 'limited' && (
+          <span>
+            {import.meta.env.FIREFOX
+              ? 'Network answers were not recorded in this browser.'
+              : 'An instant replay has the status of each request, not its answer.'}
+          </span>
+        )}
         {capture.mode === 'screenshotOnly' && <span>Only the screenshot: Lens did not collect on this site.</span>}
         {capture.kind !== 'session' && (
           <button

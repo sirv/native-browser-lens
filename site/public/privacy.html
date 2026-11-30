@@ -45,7 +45,7 @@
       <tbody>
         <tr><td><strong>Page content</strong>: the address and title, the page structure and text as a replayable recording, and screenshots of the tab</td><td>On allowed sites, while Lens collects or records</td><td rowspan="4">In the extension's memory (the last ten minutes at most), then in the extension's storage in your browser profile when you capture or stop a recording</td></tr>
         <tr><td><strong>Your actions</strong>: clicks, choices, keys such as Enter, and what you type. Passwords, one-time codes, card numbers and fields marked private are always masked</td><td>On allowed sites, while Lens collects or records</td></tr>
-        <tr><td><strong>Network activity</strong> of the page: request addresses (with credentials removed), methods, status codes and timing. In Chrome-family browsers also the request and response bodies of the site's own API calls and of failed requests, up to 16 KB each, with tokens, passwords and private fields redacted. Lens never records cookies or request headers, and never bodies from other sites</td><td>On allowed sites, while Lens collects or records</td></tr>
+        <tr><td><strong>Network activity</strong> of the page: request addresses (with credentials removed), methods, status codes and timing. In Chrome-family browsers, during a recording, also the request and response bodies of the site's own API calls and of failed requests, up to 16 KB each, with tokens, passwords and private fields redacted. Lens never records cookies or request headers, and never bodies from other sites</td><td>On allowed sites, while Lens collects or records</td></tr>
         <tr><td><strong>Console messages</strong>: errors and warnings of the page</td><td>On allowed sites, while Lens collects or records</td></tr>
         <tr><td><strong>Your voice</strong>, from the microphone</td><td>Only while you record with "Record my voice" turned on</td><td>The extension's storage in your browser profile. A speech model in your browser writes down the words, unless you choose Groq or OpenAI for that (see below). A replay video you export can include your recorded voice during the parts you keep</td></tr>
         <tr><td><strong>Your own input</strong>: titles, notes, tags, drawings, highlights and black-out masks</td><td>When you add them</td><td>The extension's storage in your browser profile</td></tr>
@@ -81,9 +81,9 @@
 
     <h2>Keeping and deleting data</h2>
     <ul>
-      <li>The extension keeps at most the last ten minutes of an allowed tab in memory. It is gone when the tab closes, when you stop collecting on the site, or when you quit the browser.</li>
+      <li>The extension keeps at most the last ten minutes of an allowed tab in memory. It is gone when the tab closes, when you stop watching the site, or when you quit the browser. An instant replay saves those minutes only when you ask for it.</li>
       <li>Recordings in the extension's storage stay until you delete them in the side panel. When you remove the extension, the browser deletes all of them, with your settings, keys and tokens.</li>
-      <li>To stop collection everywhere at once, use "Pause" in the side panel. To revoke a site, remove it in the browser's extension settings.</li>
+      <li>To stop collection everywhere at once, use "Pause" in the side panel. To stop on one site, use "Stop watching" in the side panel or in Settings, About. To revoke the browser's grant for a site, remove it in the browser's extension settings.</li>
       <li>The encrypted file of a share link is deleted from our service 30 days after you create the link, or at once when you press "Stop sharing" on the review.</li>
       <li>A synced review is deleted from our service 90 days after its upload. To delete one sooner, send a <code>DELETE</code> request with your token to <code>https://lens.sirv.studio/api/mcp/reviews/</code> followed by the number of the review, or write to us.</li>
       <li>Tasks you filed stay in your tracker or in VibeQ; delete them there.</li>

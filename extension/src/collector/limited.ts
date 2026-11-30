@@ -3,8 +3,8 @@ import { noiseReason } from './noise';
 import { originOf } from '@/messages';
 
 /**
- * Network metadata from webRequest, for browsers without the debugger API (Firefox). It observes
- * only; it never blocks or changes a request.
+ * Network metadata from webRequest: for a watched tab, and for a recording in a browser without
+ * the debugger API (Firefox). It observes only; it never blocks or changes a request.
  */
 export class LimitedCollector {
   constructor(

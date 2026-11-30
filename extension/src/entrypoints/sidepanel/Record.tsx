@@ -27,7 +27,9 @@ export function SiteIcon({ origin }: { origin: string }) {
 /** What Lens reads on a site, by how it collects there. */
 const READS = {
   deep: 'Lens reads the network, the console and errors.',
-  limited: 'Lens reads network metadata only: this browser has no debugger.',
+  limited: import.meta.env.FIREFOX
+    ? 'Lens reads network metadata only: this browser has no debugger.'
+    : 'Lens watches this site, ready for an instant replay.',
   screenshotOnly: 'Screenshots only: the browser refused the debugger.',
 } as const;
 
@@ -667,6 +669,16 @@ export function RecordControls({
         )}
         {alert}
       </section>
+      {site?.debuggerDeclined && tabId !== null && (
+        <div role="note" className="notice" data-tone="warning">
+          <span>
+            Debugging cancelled: from here this recording has no network or console.{' '}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void send({ kind: 'resumeDebugger', tabId }).then(onRefresh)}>
+              Reconnect debugger
+            </button>
+          </span>
+        </div>
+      )}
       <p className="small muted live-tip">
         {spoken
           ? 'Say what you see: what is wrong, and what you expected. Lens writes your words beside the steps.'
@@ -766,15 +778,6 @@ export function RecordControls({
           </span>
         </div>
       )}
-      {site.debuggerDeclined && tabId !== null && (
-        <button
-          type="button"
-          className="btn btn-secondary btn-block"
-          onClick={() => void send({ kind: 'resumeDebugger', tabId }).then(onRefresh)}
-        >
-          Reconnect debugger
-        </button>
-      )}
       {notice && (
         <span className="small muted" role="note">
           {notice}
@@ -859,11 +862,7 @@ export function RecordControls({
             {host}
           </span>
           <span className="small muted">
-            {site.debuggerDeclined
-              ? 'Debugging cancelled: the network and the console are paused.'
-              : site.mode
-                ? READS[site.mode]
-                : 'Lens does not read this site yet.'}
+            {site.mode ? READS[site.mode] : 'Lens does not read this site yet.'}
           </span>
         </div>
         {collecting && (

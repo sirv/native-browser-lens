@@ -36,7 +36,9 @@
     <table>
       <thead><tr><th>Permission</th><th>Why Lens needs it</th></tr></thead>
       <tbody>
-        <tr><td><code>debugger</code></td><td>To see what the page did while you tested it: network requests and their status, the bodies of the site's own API calls and failed requests, console errors, and a screenshot after each step. Lens attaches only to tabs of sites you allowed, and Chrome shows its "started debugging this browser" bar while it does.</td></tr>
+        <tr><td><code>debugger</code></td><td>To see what the page did while you recorded it: network requests and their status, the bodies of the site's own API calls and failed requests, console errors, and a screenshot after each step. Lens attaches only during a recording, and for a moment when you save an instant replay. It attaches only to tabs of sites you allowed, and Chrome shows its "started debugging this browser" bar while it does.</td></tr>
+        <tr><td><code>webRequest</code></td><td>To watch an allowed site between recordings without the debugger: the addresses, methods and status of its requests, for an instant replay. Lens only observes. It never blocks or changes a request, and it reads no request or response bodies this way.</td></tr>
+        <tr><td><code>alarms</code></td><td>To keep the last minutes of a watched tab, and a running recording, when the browser would stop the extension's background.</td></tr>
         <tr><td><code>sidePanel</code></td><td>Lens works from the browser's side panel: Record, Stop, your recordings and their notes.</td></tr>
         <tr><td><code>tabs</code></td><td>To know which site the active tab shows, so Lens collects only on sites you allowed, and to open the review page after a recording.</td></tr>
         <tr><td><code>scripting</code></td><td>To add the recorder to tabs of allowed sites. It records the page structure and your steps for the replay, with passwords and private fields masked.</td></tr>
@@ -52,7 +54,7 @@
     <table>
       <thead><tr><th>Permission</th><th>Why Lens needs it</th></tr></thead>
       <tbody>
-        <tr><td><code>webRequest</code></td><td>Firefox has no debugger for extensions; Lens uses this to see the addresses, methods and status of the requests of allowed sites. It does not read request or response bodies in Firefox.</td></tr>
+        <tr><td><code>webRequest</code></td><td>Firefox has no debugger for extensions; Lens uses this to see the addresses, methods and status of the requests of allowed sites, while it watches a site and during a recording. It does not read request or response bodies in Firefox.</td></tr>
         <tr><td><code>tabs</code>, <code>scripting</code>, <code>activeTab</code>, <code>storage</code>, <code>alarms</code></td><td>As in Chrome, above. Lens works from Firefox's sidebar and stores recordings locally in IndexedDB with no native companion app.</td></tr>
         <tr><td>Site access (optional): one site at a time</td><td>As in Chrome, above.</td></tr>
         <tr><td>Data consent (optional): website content, website activity, browsing activity, personally identifying information</td><td>Firefox asks you itself before an extension sends such data. Lens requests it when you create a share link, and when it fills a Basecamp draft. The last one is your recorded voice, and Lens requests it only when the review has a voice. A share link is encrypted in your browser before it leaves.</td></tr>

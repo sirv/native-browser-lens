@@ -14,6 +14,11 @@ browser extension and nothing else: there is no desktop app and no account. See
 Open the Lens side panel on the site you test and press "Record this site". The browser asks one
 time if Lens can read the site, then the recording starts.
 
+After that, Lens watches the site and keeps the last 10 minutes of each of its tabs in memory. When
+a problem happens with no recording running, press "Instant replay" (Alt+Shift+S): Lens saves what
+just happened and opens it. Chrome shows its debugging bar only during a recording. "Stop watching"
+is in the side panel and in Settings, About.
+
 ## Develop
 
 Requirements: Node.js 24 and pnpm. The end-to-end test also needs Chromium and a display (or

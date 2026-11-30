@@ -434,8 +434,9 @@ function Settings() {
                 <h3>What Lens reads</h3>
                 <p className="small muted">
                   Lens runs in your browser and keeps recordings on this computer. It reads a site only after you allow
-                  it from the side panel. While it reads the network and the console, Chrome shows a bar that says Lens
-                  started debugging this browser. You can pause Lens at any time from the side panel.
+                  it from the side panel, and then watches that site until you stop it. While a recording runs, Chrome
+                  shows a bar that says Lens started debugging this browser. You can pause Lens at any time from the
+                  side panel.
                 </p>
                 {import.meta.env.FIREFOX !== true && <IncognitoNote />}
                 <p className="small">

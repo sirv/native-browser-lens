@@ -68,8 +68,9 @@ Privacy policy: https://lens.sirv.studio/privacy
 Single purpose: Lens records a browser session with the user's voice and turns it into a reproducible bug report (the steps, the network and console evidence, and a replay) that the user reviews and files.
 
 Permission justifications:
-- debugger: To read what the page did on sites the user allowed: network requests and their status, bodies of the site's own API calls and failed requests, console errors, and a screenshot after each step. Lens attaches only to tabs of allowed sites.
-- alarms: To keep the background awake during a recording.
+- debugger: To read what the page did during a recording on sites the user allowed: network requests and their status, bodies of the site's own API calls and failed requests, console errors, and a screenshot after each step. Lens attaches only during a recording, and for a moment when the user saves an instant replay, and only to tabs of allowed sites.
+- webRequest: To watch an allowed site between recordings without the debugger: the addresses, methods and status of its requests, kept in memory for ten minutes so the user can save an instant replay of a problem after it happened. Lens only observes; it never blocks or changes a request and reads no bodies this way.
+- alarms: To keep the background awake during a recording and while a site is watched.
 - sidePanel: Lens works from the side panel: Record, Stop, recordings and notes.
 - tabs: To know which site the active tab shows, so Lens collects only on allowed sites, and to open the review page after a recording.
 - scripting: To add the recorder (page structure and the user's steps, private fields masked) to tabs of allowed sites.
