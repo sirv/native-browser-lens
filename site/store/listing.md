@@ -40,6 +40,7 @@ Lens turns "this looks broken" into a task that a developer or a coding agent ca
 
 Open the Lens side panel on the site you test, press Record and talk. Lens keeps your clicks, keys and page changes, the network and the console, and your voice. Press Stop and Lens opens the recording: a replay of the page with your words, written down in your browser.
 
+- Instant replay: Lens watches a site after its first recording and keeps the last 10 minutes of each tab in memory. When a problem happens and you did not record, one button saves what just happened.
 - Trim and cut, draw on the page, highlight an element, and black out anything private.
 - With your own AI key or a local model (optional), Lens writes the title and findings and splits a long recording into one task per problem.
 - Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP and, when you recorded one, the tab video. You post the to-do when ready.
@@ -54,7 +55,7 @@ Runs completely in your browser
 - The AI model is yours: connect your own API key, or a local model that runs on your computer.
 
 Private by default
-- Lens reads a site only after you allow it, one site at a time.
+- Lens reads a site only after you allow it, one site at a time. "Stop watching" ends it. The watched minutes stay in memory, and nothing is saved until you record or save an instant replay.
 - Recordings and your voice stay in your browser until you file, export or share them. A tab video keeps the sound it was recorded with, which can include your voice.
 - Passwords, card numbers and private fields are masked. Cookies, request headers and tokens are never recorded.
 - A share link is encrypted in your browser. The key stays in the link, so the Lens server stores a file that it cannot read.
@@ -86,7 +87,7 @@ Data usage (handled in the user's browser, sent only where the user files or sha
 
 ## Firefox: notes for reviewers
 
-The extension needs no companion app since 0.13. To test: load the add-on, open its sidebar on any http(s) site, press "Record this site", allow the site, then press "Stop and open". The recording opens for review.
+The extension needs no companion app since 0.13. To test: load the add-on, open its sidebar on any http(s) site, press "Record this site", allow the site, then press "Stop and open". The recording opens for review. The site then stays watched: "Instant replay" in the sidebar saves the last minutes of the tab with no recording running.
 
 Source: the package is built with WXT (Vite) from the attached source archive; see BUILD.md in it (`pnpm install --frozen-lockfile && pnpm zip:firefox`). The `<all_urls>` optional permission is requested only because Firefox allows tab screenshots (tabs.captureVisibleTab) only with it; Lens still records only the sites the user adds. Basecamp draft sharing requests optional Firefox data permissions for the selected review content and URLs, recorded interactions in attachments, and microphone audio when included. "Create share link" on a review requests the optional data permissions for website content, website activity and browsing activity, and for personally identifying information when the review has a recorded voice and the person leaves "Include the sound of my voice" on. It reads the pictures, fonts and style sheets that the recording names from their sites again, then uploads the review with them and the voice to lens.sirv.studio, encrypted in the browser (AES-256-GCM; the key is only in the link, after the #). The page that opens a link is built from `extension/src/viewer` by `node site/deploy.mjs`; it is not part of the add-on. The replay of a recording (replay.html) loads the pictures, fonts and style sheets of the recorded page from their sites, as a visit to the page does, and sends no recorded data; "Show images from the site" in the View menu of the replay turns that off.
 
@@ -101,6 +102,7 @@ Lens turns "this looks broken" into a task that a developer or a coding agent ca
 
 Open the Lens sidebar on the site you test, press Record and talk. Lens keeps your clicks, keys and page changes, the network and the console, and your voice. Press Stop and Lens opens the recording: a replay of the page with your words, written down in your browser.
 
+- Instant replay: Lens watches a site after its first recording and keeps the last 10 minutes of each tab in memory. When a problem happens and you did not record, one button saves what just happened.
 - Trim and cut, draw on the page, highlight an element, and black out anything private.
 - With your own AI key or a local model (optional), Lens writes the title and findings and splits a long recording into one task per problem.
 - Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP and, when you recorded one, the tab video. You post the to-do when ready.
@@ -122,7 +124,7 @@ Open the Lens sidebar on the site you test, press Record and talk. Lens keeps yo
 
 **Private by default**
 
-- Lens reads a site only after you allow it, one site at a time.
+- Lens reads a site only after you allow it, one site at a time. "Stop watching" ends it. The watched minutes stay in memory, and nothing is saved until you record or save an instant replay.
 - Recordings and your voice stay in your browser until you file, export or share them. A tab video keeps the sound it was recorded with, which can include your voice.
 - Passwords, card numbers and private fields are masked. Cookies, request headers and tokens are never recorded.
 - A share link is encrypted in your browser. The key stays in the link, so the Lens server stores a file that it cannot read. Firefox asks for your consent before Lens uploads it.
