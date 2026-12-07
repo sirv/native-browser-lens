@@ -72,6 +72,7 @@ export async function createReview(req: ReviewRequest): Promise<Review> {
   const voiceNotes = await listVoiceNotes(obs.id);
 
   const items: ReviewItem[] = [];
+  let videoFiles = 0;
   const allKeptForVoice: Array<{ from: number; to: number }> = [];
 
   for (const capture of selectedCaptures) {
@@ -120,6 +121,7 @@ export async function createReview(req: ReviewRequest): Promise<Review> {
     }
 
     const { evidence: sharedEvidence, cut } = evidenceForReview(rawEvidence, req.typedValues, kept, stripVideo);
+    if (tabVideoSha(sharedEvidence)) videoFiles += 1;
     const sharedEvidenceRef = await putBlob(
       new TextEncoder().encode(JSON.stringify(sharedEvidence)),
       'application/json',
@@ -173,10 +175,8 @@ export async function createReview(req: ReviewRequest): Promise<Review> {
   }
 
   // Fit total VibeQ attachment budget (<= 64)
-  const baseFiles = items.reduce(
-    (sum, it) => sum + 1 + (filesEndScreenshot(it) ? 1 : 0) + (it.recording ? 1 : 0),
-    0,
-  );
+  const baseFiles =
+    items.reduce((sum, it) => sum + 1 + (filesEndScreenshot(it) ? 1 : 0) + (it.recording ? 1 : 0), 0) + videoFiles;
   if (baseFiles > MAX_ATTACHMENTS) {
     throw badRequest(`Too many captures in one review (${baseFiles} base files > ${MAX_ATTACHMENTS}).`);
   }

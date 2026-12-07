@@ -26,7 +26,9 @@ export type RecorderMessage =
   | { kind: 'lens-replay'; events: eventWithTime[] }
   | { kind: 'lens-should-record' }
   /** A script error of the page, heard in the page's own world (see `hearErrors` in the background). */
-  | { kind: 'lens-error'; text: string };
+  | { kind: 'lens-error'; text: string }
+  /** Console error/warning or CSP violation heard in the page's own world when no debugger is attached. */
+  | { kind: 'lens-console'; level: 'error' | 'warning'; text: string; source?: string };
 
 // Started by the background (registration: 'runtime'): registered for the granted project sites at
 // document_start, and injected into tabs that were open before. Started with the page, it records
@@ -53,6 +55,8 @@ export default defineContentScript({
     /** Undefined while the background has not answered: everything waits in this page. */
     let allowed: boolean | undefined;
     let held: Action[] = [];
+    let heldPageEvents: RecorderMessage[] = [];
+    const MAX_HELD_PAGE_EVENTS = 100;
     let unsent: eventWithTime[] = [];
     const stopRecording = record({
       emit(event) {
@@ -108,9 +112,40 @@ export default defineContentScript({
       send({ kind: 'lens-replay', events });
     };
     const timer = setInterval(sendReplay, SEND_MS);
-    window.addEventListener('message', (e) => {
-      if (e.source === window && allowed === true && typeof e.data?.lensError === 'string') send({ kind: 'lens-error', text: e.data.lensError });
-    });
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== window || retired) return;
+      const data = e.data as {
+        lensError?: unknown;
+        lensConsole?: { level?: unknown; text?: unknown; source?: unknown };
+      } | null;
+      if (!data || typeof data !== 'object') return;
+      let msg: RecorderMessage | null = null;
+      if (typeof data.lensError === 'string' && data.lensError) {
+        msg = { kind: 'lens-error', text: data.lensError.slice(0, 2000) };
+      } else if (
+        data.lensConsole &&
+        typeof data.lensConsole === 'object' &&
+        (data.lensConsole.level === 'error' || data.lensConsole.level === 'warning') &&
+        typeof data.lensConsole.text === 'string' &&
+        data.lensConsole.text
+      ) {
+        msg = {
+          kind: 'lens-console',
+          level: data.lensConsole.level,
+          text: data.lensConsole.text.slice(0, 2000),
+          ...(typeof data.lensConsole.source === 'string' && data.lensConsole.source
+            ? { source: data.lensConsole.source.slice(0, 500) }
+            : {}),
+        };
+      }
+      if (!msg) return;
+      if (allowed === undefined) {
+        if (heldPageEvents.length < MAX_HELD_PAGE_EVENTS) heldPageEvents.push(msg);
+        return;
+      }
+      if (allowed === true) send(msg);
+    };
+    window.addEventListener('message', onMessage);
     // A click that navigates ends this document before the next send: its last changes and steps
     // go now, while the page is still here.
     const leave = () => {
@@ -124,6 +159,7 @@ export default defineContentScript({
       retired = true;
       browser.runtime.onMessage.removeListener(listen);
       clearInterval(timer);
+      window.removeEventListener('message', onMessage);
       removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', hidden);
       steps.stop();
@@ -131,6 +167,7 @@ export default defineContentScript({
       stopRecording?.();
       unsent = [];
       held = [];
+      heldPageEvents = [];
     }
     let retired = false;
 
@@ -174,6 +211,8 @@ export default defineContentScript({
       allowed = true;
       for (const action of held) send({ kind: 'lens-action', action });
       held = [];
+      for (const pageEvent of heldPageEvents) send(pageEvent);
+      heldPageEvents = [];
       sendReplay();
     };
     try {

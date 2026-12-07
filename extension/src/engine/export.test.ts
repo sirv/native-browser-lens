@@ -6,6 +6,7 @@ import { createCapture, getObservation, putBlob, resetDbForTests, saveAnnotation
 import { digestRecording, trimRecording, type RrEvent } from './digest';
 import { buildEvidenceZip, buildReviewBundle, createReview, readAttachmentChunk } from './export';
 import { buildHar, buildPlaywrightSpec } from './repro';
+import { shouldAttachToVibeQ } from './vibeq';
 
 beforeEach(async () => {
   resetDbForTests();
@@ -284,5 +285,74 @@ describe('engine/export + digest + repro', () => {
 
     const plain = await reviewOf([]);
     await expect(readAttachmentChunk(plain.review, plain.capture, 0)).rejects.toThrow();
+  });
+
+  it('drops cancelled network aborts from findings, timeline, and lens.json while keeping real failures and page console errors', async () => {
+    const recRef = await putBlob(new TextEncoder().encode('[]'), 'application/json');
+    const cap = await createCapture({
+      observation: null,
+      pageUrl: 'https://www.sirv.studio/create?tool=image-to-3d',
+      pageTitle: 'Image to 3D',
+      screenshot: '',
+      evidence: {
+        mode: 'limited',
+        events: [
+          { timestamp: 1796639570000, kind: 'request', data: { requestId: 'r-abort', method: 'GET', url: 'https://assets.sirv.studio/logo.webp', resourceType: 'image' } },
+          { timestamp: 1796639570100, kind: 'networkFailure', data: { requestId: 'r-abort', url: 'https://assets.sirv.studio/logo.webp', errorText: 'NS_BINDING_ABORTED', resourceType: 'image' } },
+          { timestamp: 1796639570200, kind: 'request', data: { requestId: 'r-ublock', method: 'GET', url: 'https://example.test/ad.js', resourceType: 'script' } },
+          { timestamp: 1796639570250, kind: 'networkFailure', data: { requestId: 'r-ublock', url: 'https://example.test/ad.js', errorText: 'NS_ERROR_ABORT', resourceType: 'script' } },
+          { timestamp: 1796639570300, kind: 'request', data: { requestId: 'r-real', method: 'POST', url: 'https://www.sirv.studio/api/generate', resourceType: 'fetch' } },
+          { timestamp: 1796639570400, kind: 'networkFailure', data: { requestId: 'r-real', url: 'https://www.sirv.studio/api/generate', errorText: 'NS_ERROR_CONNECTION_REFUSED', resourceType: 'fetch' } },
+          { timestamp: 1796639570500, kind: 'console', data: { level: 'error', text: 'Hydration mismatch in ImageTo3D', location: { url: 'https://www.sirv.studio/assets/create.js' }, source: 'page' } },
+          { timestamp: 1796639570600, kind: 'console', data: { level: 'warning', text: 'Slow texture decode', source: 'page' } },
+        ],
+        gaps: [],
+        page: { viewport: { width: 1100, height: 540 } },
+        actions: [],
+        elements: [],
+        dropped: {},
+      },
+      recording: recRef,
+      kind: 'session',
+      startedAt: 1796639569000,
+      shots: [],
+    });
+    const obs = await getObservation(cap.observation);
+    const review = await createReview({
+      observation: obs.id,
+      revision: obs.revision,
+      captures: [cap.id],
+      recordings: [cap.id],
+      typedValues: true,
+      screenshotsChecked: true,
+    });
+
+    expect(review.items[0]!.findings).toEqual([
+      'Network failure: https://www.sirv.studio/api/generate (NS_ERROR_CONNECTION_REFUSED)',
+      'Console error: Hydration mismatch in ImageTo3D',
+    ]);
+
+    const bundle = await buildReviewBundle(review);
+    const timeline = new TextDecoder().decode(bundle.files.get('capture-1-timeline.txt')!.bytes);
+    expect(timeline).not.toContain('NS_BINDING_ABORTED');
+    expect(timeline).not.toContain('NS_ERROR_ABORT');
+    expect(timeline).toContain('NS_ERROR_CONNECTION_REFUSED');
+    expect(timeline).toContain('Console error: Hydration mismatch in ImageTo3D');
+
+    const lensJson = JSON.parse(new TextDecoder().decode(bundle.files.get('capture-1.lens.json')!.bytes));
+    expect(lensJson.network).toEqual([
+      expect.objectContaining({
+        url: 'https://www.sirv.studio/api/generate',
+        failure: 'NS_ERROR_CONNECTION_REFUSED',
+      }),
+    ]);
+    expect(lensJson.console).toEqual([
+      expect.objectContaining({ level: 'error', text: 'Hydration mismatch in ImageTo3D', source: 'https://www.sirv.studio/assets/create.js' }),
+      expect.objectContaining({ level: 'warning', text: 'Slow texture decode' }),
+    ]);
+
+    expect(shouldAttachToVibeQ('capture-1.webm')).toBe(true);
+    expect(shouldAttachToVibeQ('capture-1.lens.json')).toBe(true);
+    expect(shouldAttachToVibeQ('capture-1-evidence.json')).toBe(false);
   });
 });

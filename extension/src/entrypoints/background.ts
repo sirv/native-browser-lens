@@ -171,6 +171,7 @@ export default defineBackground(() => {
         (tabId) => urls.get(tabId),
         () => {
           void browser.storage.session.set({ [DECLINED_KEY]: true }).catch(() => {});
+          for (const tabId of sessions.keys()) hearErrors(tabId);
           void broadcast({ kind: 'tabChanged', tabId: -1 });
         },
       )
@@ -421,12 +422,30 @@ export default defineBackground(() => {
    * Firefox's match patterns take none: the recorder's question keeps other ports out.
    */
   const RECORDER = 'lens-recorder';
+  const PAGE_CONSOLE = 'lens-page-console';
   let registered: string | null = null;
   // One at a time: two at once both find no script, and the second registration fails.
   let registering: Promise<void> = Promise.resolve();
   function registerRecorder() {
     registering = registering.then(registerNow, registerNow);
     return registering;
+  }
+  async function syncRegisteredScript(
+    id: string,
+    script: Parameters<typeof browser.scripting.registerContentScripts>[0][number] | null,
+  ) {
+    const found = await browser.scripting.getRegisteredContentScripts({ ids: [id] });
+    if (!script) {
+      if (found.length) {
+        await browser.scripting.unregisterContentScripts({ ids: [id] }).catch(async (error) => {
+          if ((await browser.scripting.getRegisteredContentScripts({ ids: [id] })).length) throw error;
+        });
+      }
+      return;
+    }
+    await (found.length
+      ? browser.scripting.updateContentScripts([script]).catch(() => browser.scripting.registerContentScripts([script]))
+      : browser.scripting.registerContentScripts([script]).catch(() => browser.scripting.updateContentScripts([script])));
   }
   async function registerNow() {
     const origins: string[] = [];
@@ -439,18 +458,28 @@ export default defineBackground(() => {
     try {
       // In Chrome's split incognito mode, normal and incognito workers share the registered script
       // list, so either worker can register or remove it between our check and our write.
-      const found = await browser.scripting.getRegisteredContentScripts({ ids: [RECORDER] });
-      if (!matches.length) {
-        if (found.length) {
-          await browser.scripting.unregisterContentScripts({ ids: [RECORDER] }).catch(async (error) => {
-            if ((await browser.scripting.getRegisteredContentScripts({ ids: [RECORDER] })).length) throw error;
-          });
-        }
-      } else {
-        const script = { id: RECORDER, js: ['content-scripts/recorder.js'], matches, runAt: 'document_start' as const, persistAcrossSessions: false };
-        await (found.length
-          ? browser.scripting.updateContentScripts([script]).catch(() => browser.scripting.registerContentScripts([script]))
-          : browser.scripting.registerContentScripts([script]).catch(() => browser.scripting.updateContentScripts([script])));
+      await syncRegisteredScript(
+        RECORDER,
+        matches.length
+          ? { id: RECORDER, js: ['content-scripts/recorder.js'], matches, runAt: 'document_start', persistAcrossSessions: false }
+          : null,
+      );
+      if (!deep) {
+        // Firefox has no debugger API: register the MAIN-world console/error hook at document_start
+        // so boot-time console.error/warn and CSP violations are captured on hard refresh too.
+        await syncRegisteredScript(
+          PAGE_CONSOLE,
+          matches.length
+            ? {
+                id: PAGE_CONSOLE,
+                js: ['page-console.js'],
+                matches,
+                runAt: 'document_start',
+                world: 'MAIN',
+                persistAcrossSessions: false,
+              }
+            : null,
+        ).catch(() => {});
       }
       registered = key;
     } catch {
@@ -473,10 +502,23 @@ export default defineBackground(() => {
   }
 
   /**
-   * Without the debugger nobody hears a script error. This listener, in the page's own world, tells
-   * the recorder of each one.
+   * Without the debugger nobody hears script errors or console messages. In Firefox (or Chrome
+   * when the debugger was declined) this injects the full MAIN-world console/error/CSP hook;
+   * in Chrome with an available debugger it only listens for uncaught script errors so DevTools
+   * console call sites stay untouched.
    */
   function hearErrors(tabId: number) {
+    if (!deep || deep.isDeclined()) {
+      void browser.scripting
+        .executeScript({
+          target: { tabId },
+          world: 'MAIN',
+          injectImmediately: true,
+          files: ['/page-console.js'],
+        })
+        .catch(() => {});
+      return;
+    }
     void browser.scripting
       .executeScript({
         target: { tabId },
@@ -1143,6 +1185,19 @@ export default defineBackground(() => {
       // The debugger of a recording reports script errors itself.
       if (tabId !== undefined && collecting(tabId) && !deep?.isAttached(tabId)) {
         buffer.record(tabId, 'exception', { text: message.text, source: 'page' });
+      }
+      return;
+    }
+    if (message.kind === 'lens-console') {
+      const tabId = sender.tab?.id;
+      // Browsers with the debugger collect console entries via Runtime.consoleAPICalled.
+      if (tabId !== undefined && collecting(tabId) && (!deep || deep.isDeclined())) {
+        buffer.record(tabId, 'console', {
+          level: message.level,
+          text: message.text,
+          ...(message.source ? { location: { url: message.source } } : {}),
+          source: 'page',
+        });
       }
       return;
     }

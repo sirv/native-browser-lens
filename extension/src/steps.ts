@@ -58,10 +58,15 @@ export function describeAction(a: Action, page: string): string {
   }
 }
 
-/** A request the browser stopped itself (the page moved on): not a defect. */
+/** A request the browser stopped itself (the page moved on, or an ad blocker aborted it): not a defect. */
+export function isCancelledFailure(data: Record<string, unknown> | null | undefined): boolean {
+  if (!data) return false;
+  const text = String(data.errorText ?? data.error ?? '');
+  return data.canceled === true || /NS_BINDING_ABORTED|ERR_ABORTED|NS_ERROR_ABORT/.test(text);
+}
+
 function cancelled(e: EvidenceEvent): boolean {
-  const text = String(e.data.errorText ?? '');
-  return e.data.canceled === true || /NS_BINDING_ABORTED|ERR_ABORTED|NS_ERROR_ABORT/.test(text);
+  return isCancelledFailure(e.data);
 }
 
 /** An event as the buffer holds it: its data can be anything a page sent. */

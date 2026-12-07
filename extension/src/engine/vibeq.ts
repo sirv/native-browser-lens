@@ -142,12 +142,13 @@ export async function getFiling(reviewId: number): Promise<Filing | null> {
   };
 }
 
-function shouldAttachToVibeQ(filename: string): boolean {
+export function shouldAttachToVibeQ(filename: string): boolean {
   return (
     /^capture-\d+\.lens\.json$/.test(filename) ||
     /^capture-\d+\.rrweb\.json$/.test(filename) ||
     /^capture-\d+-shot-\d+\.webp$/.test(filename) ||
-    /^capture-\d+\.png$/.test(filename)
+    /^capture-\d+\.png$/.test(filename) ||
+    /^capture-\d+\.webm$/.test(filename)
   );
 }
 

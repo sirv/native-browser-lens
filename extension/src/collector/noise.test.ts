@@ -4,7 +4,11 @@ import { isNoise, noiseReason } from './noise';
 describe('isNoise', () => {
   it('drops analytics, beacons and inline data', () => {
     expect(isNoise('https://studio.test/api/phr/e/?ip=0&_=1763120400&ver=1.200.0')).toBe(true);
+    expect(isNoise('https://studio.test/api/phr/static/web-vitals-with-attribution.js?v=1.390.2')).toBe(true);
+    expect(isNoise('https://studio.test/ingest/static/array.js')).toBe(true);
     expect(isNoise('https://studio.test/ingest/batch/', 'Fetch', '{"api_key":"phc_abc","batch":[]}')).toBe(true);
+    expect(isNoise('https://static.cloudflareinsights.com/beacon.min.js/vce701823e78')).toBe(true);
+    expect(isNoise('https://studio.test/cdn-cgi/rum?')).toBe(true);
     expect(isNoise('https://www.google-analytics.com/g/collect?v=2')).toBe(true);
     expect(isNoise('https://us.i.posthog.com/decide/')).toBe(true);
     expect(isNoise('https://studio.test/_vercel/insights/view')).toBe(true);

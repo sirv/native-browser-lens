@@ -12,6 +12,7 @@ import type { ReviewVoice } from '@/protocol/ReviewVoice';
 import type { ScreenNote } from '@/protocol/ScreenNote';
 import type { Shape } from '@/protocol/Shape';
 import type { TimeRange } from '@/protocol/TimeRange';
+import { isCancelledFailure } from '@/steps';
 import { NAMESPACE_OID, insideKept, isHidingShape, splitFindingsBlock, uuidv5 } from './helpers';
 
 const STATIC_RESOURCES = new Set(['script', 'stylesheet', 'font', 'image', 'media', 'manifest']);
@@ -211,6 +212,7 @@ export function findingsFromEvidence(evidence: Evidence): string[] {
         add(`HTTP ${status} ${method} ${url}`);
       }
     } else if (ev.kind === 'networkFailure') {
+      if (isCancelledFailure(d)) continue;
       const req = typeof d.requestId === 'string' ? reqInfo.get(d.requestId) : undefined;
       const url = String(d.url ?? req?.url ?? '');
       const err = String(d.errorText ?? d.error ?? 'failed');
@@ -219,7 +221,7 @@ export function findingsFromEvidence(evidence: Evidence): string[] {
       add(`Uncaught exception: ${String(d.text ?? d.message ?? 'unknown error')}`);
     } else if (ev.kind === 'console') {
       const level = String(d.type ?? d.level ?? '').toLowerCase();
-      if (level === 'error') {
+      if (level === 'error' || level === 'assert') {
         const text = Array.isArray(d.args) ? d.args.map(String).join(' ') : String(d.text ?? d.message ?? '');
         if (text) add(`Console error: ${text}`);
       }
@@ -303,6 +305,7 @@ export function buildTimeline(evidence: Evidence, ctx: TimelineContext): string 
         entries.push({ at: ev.timestamp, line: `HTTP ${status} ${req?.method ?? 'GET'} ${String(d.url ?? req?.url ?? '')}` });
       }
     } else if (ev.kind === 'networkFailure') {
+      if (isCancelledFailure(d)) continue;
       const req = typeof d.requestId === 'string' ? reqMap.get(d.requestId) : undefined;
       entries.push({
         at: ev.timestamp,
@@ -665,7 +668,8 @@ export async function buildLensCapture(
         netList[idx]!.status = Number(d.status ?? 0);
         netList[idx]!.ended = ev.timestamp;
       }
-    } else if (ev.kind === 'requestFailed') {
+    } else if (ev.kind === 'networkFailure' || ev.kind === 'requestFailed') {
+      if (isCancelledFailure(d)) continue;
       const idx = netIdx.get(rid);
       if (idx !== undefined) {
         netList[idx]!.failure = String(d.errorText ?? d.error ?? 'failed');

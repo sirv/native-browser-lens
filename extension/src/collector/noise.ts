@@ -2,8 +2,8 @@
 // and inline data. They crowd the evidence and the HAR, so the collector never records them.
 
 const HOSTS =
-  /(^|\.)(google-analytics\.com|analytics\.google\.com|googletagmanager\.com|doubleclick\.net|segment\.(io|com)|mixpanel\.com|amplitude\.com|hotjar\.(com|io)|clarity\.ms|posthog\.com|plausible\.io|fullstory\.com|heapanalytics\.com|logrocket\.(io|com)|sentry\.io|datadoghq\.(com|eu)|bat\.bing\.com|licdn\.com|ads\.linkedin\.com|connect\.facebook\.net|vercel-insights\.com|intercom\.io|intercomcdn\.com|hs-analytics\.net|hubspot\.com)$/i;
-const PATHS = /^\/(_vercel\/(speed-)?insights|g\/collect|j\/collect|r\/collect|collect|tr|api\/\d+\/envelope)\b/i;
+  /(^|\.)(google-analytics\.com|analytics\.google\.com|googletagmanager\.com|doubleclick\.net|segment\.(io|com)|mixpanel\.com|amplitude\.com|hotjar\.(com|io)|clarity\.ms|posthog\.com|plausible\.io|fullstory\.com|heapanalytics\.com|logrocket\.(io|com)|sentry\.io|datadoghq\.(com|eu)|bat\.bing\.com|licdn\.com|ads\.linkedin\.com|connect\.facebook\.net|vercel-insights\.com|cloudflareinsights\.com|intercom\.io|intercomcdn\.com|hs-analytics\.net|hubspot\.com)$/i;
+const PATHS = /^\/(_vercel\/(speed-)?insights|cdn-cgi\/rum|g\/collect|j\/collect|r\/collect|collect|tr|api\/\d+\/envelope|api\/phr|ingest\/static)\b/i;
 /** Types the debugger reports for beacons and browser reports. */
 const TYPES = new Set(['Ping', 'CSPViolationReport', 'beacon', 'ping', 'csp_report']);
 
