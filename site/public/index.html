@@ -44,7 +44,7 @@
       <div class="actions">
         <a data-for="chromium" class="btn btn-primary btn-lg" href="https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg">Add to Chrome · Free</a>
         <a data-for="firefox" hidden class="btn btn-primary btn-lg" href="https://addons.mozilla.org/firefox/addon/sirv-lens/">Add to Firefox · Free</a>
-        <a class="btn btn-line btn-lg" href="/example">Try a live bug report</a>
+        <a class="btn btn-line btn-lg" href="/playground">Break a demo checkout</a>
       </div>
       <p class="fine">Desktop browsers only. No account and no companion app. <span data-for="chromium">Works in Chrome, Edge, Brave, and <a href="https://addons.mozilla.org/firefox/addon/sirv-lens/">Firefox</a>.</span><span data-for="firefox" hidden>Works in Firefox, <a href="https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg">Chrome, Edge, and Brave</a>.</span></p>
 
@@ -117,7 +117,7 @@
         <video controls playsinline preload="none" poster="/assets/film-3.jpg" width="1920" height="1080" aria-label="A 24-second recording of Sirv Lens where a tester triggers a cart error on a demo store, explains what went wrong out loud, and turns the session into a bug report">
           <source src="/assets/film-3.mp4" type="video/mp4">
         </video>
-        <figcaption>24 seconds with audio. Captured on an earlier build of the side panel.</figcaption>
+        <figcaption>24 seconds with audio. Captured on an earlier build of the side panel. <a href="/videos">Watch more videos</a></figcaption>
       </figure>
 
       <ol class="steps">
@@ -183,6 +183,7 @@
             <dt>Spoken context at the right second</dt><dd>When the reporter narrates a recording, each transcribed line lands in the timeline beside the step and screen change it describes.</dd>
           </dl>
           <p class="mcp">Connect Claude Code, Codex, or Cursor to <code>lens.sirv.studio/mcp</code> with one command from Settings. Agents read only the reviews you sync and can pull the timeline, evidence, and Playwright test directly.</p>
+          <p class="agent-link">Setup guides for <a href="/claude-code">Claude Code</a>, <a href="/codex">Codex</a>, and <a href="/cursor">Cursor</a></p>
           <p class="mcp">The exported Playwright spec repeats the user’s steps and saves a screenshot. Add an assertion for the expected outcome to verify a fix.</p>
           <p class="agent-link"><a href="/example">Inspect the full checkout report and Playwright test</a></p>
         </div>
@@ -236,7 +237,7 @@
           <a class="btn btn-lg" data-browser="chromium" href="https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg">Add to Chrome, Edge, or Brave</a>
           <a class="btn btn-lg" data-browser="firefox" href="https://addons.mozilla.org/firefox/addon/sirv-lens/">Add to Firefox</a>
         </div>
-        <p class="fine">Free and open source under Apache 2.0. Extension archives and SHA-256 checksums are on <a href="https://github.com/sirv/native-browser-lens/releases/latest">GitHub Releases</a>.</p>
+        <p class="fine">Free and open source under Apache 2.0. Extension archives and SHA-256 checksums are on <a href="https://github.com/sirv/native-browser-lens/releases/latest">GitHub Releases</a>. Trying Lens as a team? <a href="/pilot">Read about the pilot</a>.</p>
       </div>
     </div>
   </section>
@@ -265,6 +266,9 @@
     <a class="brand brand-sm" href="/"><img src="/assets/icon.svg" alt="" width="22" height="22">Sirv Lens</a>
     <span>© 2026 Igor Varyvoda.</span>
     <nav aria-label="Footer">
+      <a href="/playground">Playground</a>
+      <a href="/videos">Videos</a>
+      <a href="/pilot">Pilot</a>
       <a href="/privacy">Privacy</a>
       <a href="/permissions">Permissions</a>
       <a href="/terms">Terms</a>

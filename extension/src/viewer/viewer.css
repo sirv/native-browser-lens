@@ -70,6 +70,13 @@ button.share-row:focus-visible { outline-offset: -3px; }
 .share-shots img { width: 100%; border-radius: 10px; background: #fff; box-shadow: var(--shadow-card); }
 .share-shots figcaption { margin-top: 8px; color: var(--soft); font: 500 0.8125rem/1.4 var(--mono); }
 
+/* The sender's Playwright script: opens like the screenshots, and is only text. */
+.share-script p { margin-bottom: 12px; max-width: 72ch; color: var(--soft); font-size: 0.9375rem; }
+.share-script strong { color: var(--ink); font-weight: 600; }
+.share-script pre { max-height: 32rem; margin: 0; padding: 20px; overflow: auto; border-radius: 14px; background: var(--band); color: var(--band-ink); font: 400 0.8125rem/1.7 var(--mono); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.share-script-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 16px 0 24px; color: var(--soft); font-size: 0.9375rem; }
+.share-script + .share-shots { margin-top: -24px; border-top: 0; }
+
 .share-made { margin-top: 72px; padding: 32px 28px; border-radius: 20px; background: linear-gradient(160deg, var(--tint), var(--tint-strong)); display: grid; gap: 24px; align-items: center; }
 .share-made h2 { font-size: clamp(1.5rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
 .share-made p { margin-top: 10px; max-width: 44rem; color: var(--soft); }

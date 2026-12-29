@@ -1,0 +1,30 @@
+name: Publish Lens MCP listing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish remote MCP metadata with GitHub OIDC
+        run: |
+          set -euo pipefail
+          test "$(jq -r .version server.json)" = "$(jq -r .version extension/package.json)"
+          curl -fsSL https://github.com/modelcontextprotocol/registry/releases/download/v1.8.53/mcp-publisher_linux_amd64.tar.gz -o publisher.tar.gz
+          echo "b9517fc6841361743e14153002a62c0ffc1ec69e51579427cfcd7715bfa7edfa  publisher.tar.gz" | sha256sum --check
+          tar xzf publisher.tar.gz mcp-publisher
+          ./mcp-publisher validate
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seal, unseal } from './share';
+import { MAX_SCRIPT_CHARS, seal, sharedScript, unseal } from './share';
 
 describe('share link encryption', () => {
   const review = { title: 'The cart breaks', files: { 'capture-1.lens.json': 'x'.repeat(5000) } };
@@ -29,5 +29,21 @@ describe('share link encryption', () => {
     const b = await seal(review);
     expect(a.key).not.toBe(b.key);
     expect(Array.from(a.blob)).not.toEqual(Array.from(b.blob));
+  });
+});
+
+describe('a Playwright script in a link', () => {
+  const file = (body: unknown, encoding = 'utf8') => ({ 'capture-1.spec.ts': { contentType: 'text/typescript', encoding, body } }) as never;
+
+  it('is text with its hidden characters written out', () => {
+    expect(sharedScript(file('a();\n\tb("é 日本 👍");'), 1)).toBe('a();\n\tb("é 日本 👍");');
+    expect(sharedScript(file('// ok\u2028evil()\u202e\u{e0041}'), 1)).toBe('// ok\\u2028evil()\\u202e\\udb40\\udc41');
+  });
+
+  it('is absent when the link has none, or has something else in its place', () => {
+    expect(sharedScript({}, 1)).toBeNull();
+    expect(sharedScript(file('a();'), 2)).toBeNull();
+    for (const body of ['', null, { toString: 'x' }, 'x'.repeat(MAX_SCRIPT_CHARS + 1)]) expect(sharedScript(file(body), 1)).toBeNull();
+    expect(sharedScript(file('YQ==', 'base64'), 1)).toBeNull();
   });
 });

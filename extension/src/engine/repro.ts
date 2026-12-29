@@ -12,6 +12,7 @@ import type { ReviewVoice } from '@/protocol/ReviewVoice';
 import type { ScreenNote } from '@/protocol/ScreenNote';
 import type { Shape } from '@/protocol/Shape';
 import type { TimeRange } from '@/protocol/TimeRange';
+import { visibleCode } from '@/share';
 import { isCancelledFailure } from '@/steps';
 import { NAMESPACE_OID, insideKept, isHidingShape, splitFindingsBlock, uuidv5 } from './helpers';
 
@@ -362,11 +363,12 @@ export function buildTimeline(evidence: Evidence, ctx: TimelineContext): string 
 }
 
 function jsString(val: string): string {
-  return JSON.stringify(val).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  return visibleCode(JSON.stringify(val));
 }
 
 function jsComment(val: string): string {
-  return val.replace(/[\r\n]+/g, ' ').slice(0, 200);
+  // U+2028 and U+2029 end a line in JavaScript too: text after one would run as code.
+  return visibleCode(val.replace(/[\s\p{Cc}]+/gu, ' ').slice(0, 200));
 }
 
 function locatorExpr(loc: Locator | null): string {
@@ -426,7 +428,7 @@ export function buildPlaywrightSpec(
   const lines: string[] = [
     `import { test } from '@playwright/test';`,
     ``,
-    `test.use(${JSON.stringify(useOpts, null, 2)});`,
+    `test.use(${visibleCode(JSON.stringify(useOpts, null, 2))});`,
     ``,
     `test(${jsString(title || `Capture ${captureNum}`)}, async ({ page }) => {`,
   ];

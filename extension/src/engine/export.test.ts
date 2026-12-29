@@ -195,6 +195,31 @@ describe('engine/export + digest + repro', () => {
     ].join('\n'));
   });
 
+  it('text of a page cannot leave its string or comment in a script, or hide from a reader', async () => {
+    const evil = 'Pay\u2028process.exit(1);//\u202e\u200b`${1}`"\\\n';
+    const target = { testId: null, nth: null, text: null, css: '', role: 'button', name: evil };
+    const action = { url: 'https://shop.test/', value: null, target };
+    const spec = buildPlaywrightSpec({
+      mode: 'deep', events: [], gaps: [], page: { locale: evil }, elements: [], dropped: {},
+      actions: [
+        { ...action, timestamp: 1, kind: 'click', masked: false },
+        { ...action, timestamp: 2, kind: 'select', masked: true },
+        { ...action, timestamp: 3, kind: 'fill', masked: false, value: evil },
+      ],
+    }, 1, evil, 'https://shop.test/');
+    expect(spec).not.toMatch(/[\u2028\u2029\u202e\u200b\r]/);
+    // Run against a page that only takes notes: each text comes back whole, and nothing else runs.
+    const seen: unknown[] = [];
+    const locator = { click: async () => {}, fill: async (value: string) => void seen.push(value) };
+    const page = { goto: async () => {}, screenshot: async () => {}, getByRole: (_role: string, { name }: { name: string }) => (seen.push(name), locator) };
+    const test = Object.assign((title: string, body: (args: { page: unknown }) => Promise<void>) => (seen.push(title), body({ page })), {
+      use: ({ locale }: { locale: string }) => seen.push(locale),
+    });
+    const process = { exit: () => { throw new Error('The text of a page ran as code'); } };
+    await new Function('test', 'process', spec.replace(/^import .*\n/, '').replace('\ntest(', '\nreturn test('))(test, process);
+    expect(seen).toEqual([evil, evil, evil, evil, evil]);
+  });
+
   it('generates project Playwright tests and HAR with origin rewrite', () => {
     const ev: Evidence = {
       mode: 'deep',

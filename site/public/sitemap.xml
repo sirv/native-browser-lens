@@ -2,6 +2,12 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://lens.sirv.studio/</loc></url>
   <url><loc>https://lens.sirv.studio/example</loc></url>
+  <url><loc>https://lens.sirv.studio/playground</loc></url>
+  <url><loc>https://lens.sirv.studio/cursor</loc></url>
+  <url><loc>https://lens.sirv.studio/codex</loc></url>
+  <url><loc>https://lens.sirv.studio/claude-code</loc></url>
+  <url><loc>https://lens.sirv.studio/videos</loc></url>
+  <url><loc>https://lens.sirv.studio/pilot</loc></url>
   <url><loc>https://lens.sirv.studio/privacy</loc></url>
   <url><loc>https://lens.sirv.studio/permissions</loc></url>
   <url><loc>https://lens.sirv.studio/terms</loc></url>

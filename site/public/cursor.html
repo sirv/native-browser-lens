@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reproduce browser bugs in Cursor with Sirv Lens · Sirv Lens</title>
+<meta name="description" content="Sirv Lens is a free, open-source browser extension that captures a DOM replay, user steps, failed network requests, console errors, screenshots, and a Playwright test.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preload" href="/assets/outfit-latin-400-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/inter-latin-400-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/guide.css">
+<link rel="canonical" href="https://lens.sirv.studio/cursor">
+<meta property="og:title" content="Reproduce browser bugs in Cursor with Sirv Lens">
+<meta property="og:description" content="Sirv Lens is a free, open-source browser extension that captures a DOM replay, user steps, failed network requests, console errors, screenshots, and a Playwright test.">
+<meta property="og:url" content="https://lens.sirv.studio/cursor">
+<meta property="og:image" content="https://lens.sirv.studio/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="30" height="30">Sirv Lens</a>
+    <nav aria-label="Main">
+      <a href="/#how">How it works</a>
+      <a href="/#agents">For agents</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/support">Support</a>
+      <a class="btn btn-primary" href="/#download">Get Sirv Lens</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="guide">
+<h1>Reproduce browser bugs in Cursor with Sirv Lens</h1>
+<p>Sirv Lens is a free, open-source browser extension that captures a DOM replay, user steps, failed network requests, console errors, screenshots, and a Playwright test. Connect Cursor to the Sirv Lens Remote MCP server so Cursor Agent can inspect a synced review, reproduce the bug on your dev server, and confirm the fix.</p>
+<h2>Setup in Cursor (personal config only)</h2>
+<ol>
+<li>Install Sirv Lens for <a href="https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg">Chrome, Edge, and Brave</a> or <a href="https://addons.mozilla.org/firefox/addon/sirv-lens/">Firefox</a>.</li>
+<li>Open the Lens side panel, go to <strong>Settings</strong>, open <strong>Coding agents</strong>, and turn on <strong>Sync my reviews for coding agents</strong>.</li>
+<li>
+<p>Click <strong>Copy MCP JSON (Cursor, Codex)</strong> and paste it into your personal Cursor config at <code>~/.cursor/mcp.json</code>. Keep your personal <code>lens_...</code> token out of project repositories and version control.</p>
+<pre tabindex="0"><code>{
+  "mcpServers": {
+    "sirv-lens": {
+      "url": "https://lens.sirv.studio/mcp",
+      "headers": {
+        "Authorization": "Bearer &lt;your-token&gt;"
+      }
+    }
+  }
+}</code></pre>
+</li>
+<li>
+<p>Reload MCP servers in Cursor so <code>sirv-lens</code> appears with its six read-only tools (<code>list_reviews</code>, <code>search_reviews</code>, <code>get_review</code>, <code>query_review_evidence</code>, <code>read_review_file</code>, and <code>playwright_test</code>).</p>
+</li>
+<li>Create a review in Lens and click <strong>Sync and copy prompt</strong>, or use <strong>Save evidence ZIP</strong> to share local files without Remote MCP.</li>
+</ol>
+<h2>Checkout workflow and outcome assertion</h2>
+<p>Run the broken demo shop from <a href="https://github.com/sirv/native-browser-lens/tree/main/examples/checkout">examples/checkout</a> with <code>node examples/checkout/shop.mjs</code>. Standard delivery confirms at $24 while Express returns HTTP 500 on <code>POST /orders/express</code> at $30.</p>
+<p>Cursor calls <code>get_review</code>, filters failures with <code>query_review_evidence</code>, and pulls the spec rewritten for <code>http://127.0.0.1:4178</code> through <code>playwright_test</code>. Exported specs replay clicks and save a screenshot, so add one outcome assertion to make Playwright fail on the broken route and pass once repaired.</p>
+<pre tabindex="0"><code>await expect(page.getByRole('status')).toHaveText('Order confirmed');</code></pre>
+<h2>Prompt for Cursor Agent</h2>
+<pre tabindex="0"><code>Read Sirv Lens review #12 via sirv-lens using get_review({ review: 12 }), query_review_evidence({ review: 12, kind: "failures" }), and playwright_test({ review: 12, base_url: "http://127.0.0.1:4178" }). Add an assertion expecting Order confirmed in the status element, confirm Playwright fails, fix the cause, and re-run until green.</code></pre>
+<h2>Limitations</h2>
+<ul>
+<li>Supports desktop Chrome, Edge, Brave, Chromium, and Firefox. Safari is unsupported.</li>
+<li>Instant replay keeps up to 10 minutes per watched tab in memory and omits earlier audio and response bodies. Firefox records request statuses without debugger response bodies.</li>
+<li>Synced reviews expire after 90 days on <code>lens.sirv.studio</code> and omit files over 8 MB. MCP tools are read-only and flag website text as untrusted data. Masked inputs read from <code>LENS_PRIVATE_1</code> or blank strings.</li>
+</ul>
+<h2>Try Sirv Lens</h2>
+<ul>
+<li><a href="https://lens.sirv.studio/playground">Interactive checkout playground</a></li>
+<li><a href="https://lens.sirv.studio/example">Live checkout report example</a></li>
+<li><a href="https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg">Chrome Web Store</a> and <a href="https://addons.mozilla.org/firefox/addon/sirv-lens/">Firefox Add-ons</a></li>
+<li><a href="https://github.com/sirv/native-browser-lens">GitHub</a>, <a href="https://lens.sirv.studio/privacy">Privacy</a>, <a href="https://lens.sirv.studio/permissions">Permissions</a>, <a href="https://lens.sirv.studio/claude-code">Claude Code</a>, and <a href="https://lens.sirv.studio/codex">Codex</a></li>
+</ul>
+
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <a class="brand brand-sm" href="/"><img src="/assets/icon.svg" alt="" width="22" height="22">Sirv Lens</a>
+    <span>© 2026 Igor Varyvoda.</span>
+    <nav aria-label="Footer">
+      <a href="/privacy">Privacy</a>
+      <a href="/permissions">Permissions</a>
+      <a href="/terms">Terms</a>
+      <a href="/support">Support</a>
+      <a href="https://github.com/sirv/native-browser-lens">GitHub</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/site.js" defer></script>
+
+</body>
+</html>

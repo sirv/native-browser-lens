@@ -4,10 +4,10 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import worker, { type Env, type KVNamespaceLike } from '../../../site/worker/index';
 import { unseal, type SharedReview } from '@/share';
 import { encodeWav } from '@/voice';
-import { addVoiceNote, createCapture, getObservation, patchVoiceNote, putBlob } from './db';
+import { addVoiceNote, createCapture, getObservation, patchVoiceNote, putBlob, saveEdits } from './db';
 import { createReview } from './export';
 import { saveRemoteMcpConfig } from './mcp-sync';
-import { getShareLink, keptVoice, shareReview, stopSharing } from './share';
+import { getShareLink, keptVoice, reviewScripts, shareReview, stopSharing } from './share';
 
 // The real Worker behind a real local HTTP server: the extension talks to it as it does to lens.sirv.studio.
 let server: Server;
@@ -146,6 +146,58 @@ it('a shared review carries copies of the pictures and of another site\'s style 
   expect(reopened.voice).toEqual([]);
   expect(reopened.review.voice[0]!.segments[0]!.text).toBe('The cart breaks.');
   site.close();
+});
+
+it('Playwright scripts go in a link only when the person includes them, as the person saw them, without private or cut steps', async () => {
+  await saveRemoteMcpConfig({ endpoint });
+  const field = (name: string) => ({ testId: null, role: 'textbox', name, nth: null, text: null, css: 'input' });
+  const fill = (timestamp: number, name: string, value: string | null) => ({ timestamp, kind: 'fill' as const, url: 'https://shop.test/pay', target: field(name), value, masked: value === null });
+  const capture = async (observation: number | null, actions: ReturnType<typeof fill>[]) =>
+    createCapture({
+      observation,
+      pageUrl: 'https://shop.test/pay',
+      pageTitle: 'Pay',
+      screenshot: '',
+      evidence: { mode: 'deep', events: [], gaps: [], page: null, actions, elements: [], dropped: {} },
+      recording: await putBlob(new TextEncoder().encode('[]'), 'application/json'),
+      kind: 'session',
+      startedAt: 1000,
+      shots: [],
+    });
+  const one = await capture(null, [fill(1100, 'City', 'Kyiv'), fill(1200, 'Card number', null), fill(5000, 'Coupon', 'CUT-ME')]);
+  const two = await capture(one.observation, [fill(1100, 'Street', 'Main')]);
+  await saveEdits(one.id, { ...one.edits, cuts: [{ from: 4000, to: 6000 }] });
+  const freeze = async (typedValues: boolean) => {
+    const obs = await getObservation(one.observation);
+    return createReview({ observation: obs.id, revision: obs.revision, captures: [one.id, two.id], recordings: [], typedValues, screenshotsChecked: true });
+  };
+  const files = async (link: { id: string; url: string }) =>
+    (await unseal<SharedReview>(new Uint8Array(await (await fetch(`${endpoint}/api/share/${link.id}`)).arrayBuffer()), new URL(link.url).hash.slice(1))).files;
+
+  const review = await freeze(true);
+  const scripts = await reviewScripts(review.id);
+  expect(Object.keys(scripts)).toEqual(['capture-1.spec.ts', 'capture-2.spec.ts']);
+  expect(scripts['capture-1.spec.ts']).toContain('.fill("Kyiv")');
+  expect(scripts['capture-1.spec.ts']).toContain(`.fill(''); // The person typed a private value here`);
+  expect(scripts['capture-1.spec.ts']).not.toContain('CUT-ME');
+  expect(scripts['capture-2.spec.ts']).toContain('.fill("Main")');
+
+  const plain = await shareReview(review.id);
+  expect(plain.scripts).toBeUndefined();
+  expect(Object.keys(await files(plain)).filter((name) => name.endsWith('.spec.ts'))).toEqual([]);
+  // A link that is on does not change: the person stops it first.
+  expect(await shareReview(review.id, true, scripts)).toEqual(plain);
+  await stopSharing(review.id);
+
+  // The texts the person read, to the letter: nothing makes them again.
+  const seen = { ...scripts, 'capture-1.spec.ts': `${scripts['capture-1.spec.ts']}// seen\n` };
+  const link = await shareReview(review.id, true, seen);
+  expect((await getShareLink(review.id))!.scripts).toBe(true);
+  const sent = await files(link);
+  for (const [name, text] of Object.entries(seen)) expect(sent[name]!.body).toBe(text);
+
+  // A review without typed values has none in its scripts.
+  expect(Object.values(await reviewScripts((await freeze(false)).id)).join()).not.toMatch(/Kyiv|Main/);
 });
 
 it('a voice is silent where the person cut the recording, and is left out when nothing of it is kept', async () => {

@@ -6,7 +6,7 @@ import 'rrweb-player/dist/style.css';
 import { clock, describeStep } from '@/entrypoints/review/reviewHelpers';
 import type { Action } from '@/protocol/Action';
 import { type LocalAsset, offlineEvents } from '@/replay-offline';
-import { type SharedReview, unseal } from '@/share';
+import { scriptName, type SharedReview, sharedScript, unseal } from '@/share';
 import './viewer.css';
 
 /** The parts of capture-N.lens.json (engine/repro.ts) that this page shows. Times are from Record. */
@@ -298,6 +298,39 @@ function findingsBlock(findings: Map<string, string>): HTMLElement {
   return block;
 }
 
+/** A Playwright script to read and copy. It is text from the sender: this page never runs it. */
+function scriptBlock(script: string, title: string): HTMLElement {
+  const status = h('span');
+  status.setAttribute('role', 'status');
+  const copy = h('button', 'btn btn-line', 'Copy script');
+  copy.type = 'button';
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(script);
+      status.textContent = 'Script copied.';
+    } catch {
+      status.textContent = 'Could not copy automatically. Select the code and copy it manually.';
+    }
+  });
+  const code = h('pre', '', h('code', '', script));
+  code.tabIndex = 0;
+  code.setAttribute('role', 'region');
+  code.setAttribute('aria-label', 'Exported Playwright test script');
+  const block = h(
+    'details',
+    'share-shots share-script',
+    h('summary', '', title),
+    h('p', '', 'Generated from the recorded steps and saves a final screenshot. Add an assertion for the expected outcome to turn it into a regression check.'),
+    h('p', '', h('strong', '', 'Read the script before you run it.'), ' It comes from the sender, and this page does not run or check it.'),
+  );
+  // The two comments that engine/repro.ts writes in place of a private value.
+  if (/\/\/ (?:The person typed a private value here|Private selection on )/.test(script)) {
+    block.append(h('p', '', 'Masked inputs were left blank for privacy. Fill in valid test values before running.'));
+  }
+  block.append(code, h('div', 'share-script-copy', copy, status));
+  return block;
+}
+
 function show(shared: SharedReview) {
   const { review, files } = shared;
   const captures = review.items.map((item, index) => {
@@ -421,6 +454,9 @@ function show(shared: SharedReview) {
       section.append(side);
     }
 
+    const script = sharedScript(files, n);
+    if (script) section.append(scriptBlock(script, captures.length > 1 ? `Playwright test · Recording ${n}` : 'Playwright test script'));
+
     const shots = (lens?.shots ?? []).filter((shot) => files[shot.file] && !(shot.file === `capture-${n}.png` && !recording));
     if (shots.length) {
       const grid = h('div', 'share-shots-grid');
@@ -449,7 +485,9 @@ async function open() {
     const response = await fetch('/assets/checkout.json');
     if (!response.ok) throw new Error('Could not load the checkout example. Reload the page to try again.');
     const shared: SharedReview = await response.json();
-    example.textContent = shared.files['capture-1.spec.ts']!.body;
+    example.textContent = shared.files[scriptName(1)]!.body;
+    // The example page shows its script in a section of its own.
+    delete shared.files[scriptName(1)];
     return show(shared);
   }
   const id = location.pathname.split('/').filter(Boolean).pop() ?? '';

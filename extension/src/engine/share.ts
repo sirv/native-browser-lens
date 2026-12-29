@@ -1,9 +1,11 @@
+import type { Evidence } from '@/protocol/Evidence';
 import type { TimeRange } from '@/protocol/TimeRange';
 import { absoluteCss, cssAssets, replayAssets } from '@/replay-offline';
-import { seal, type SharedReview } from '@/share';
-import { getBlob, getSetting, getStoredReview, setSetting } from './db';
+import { MAX_SCRIPT_CHARS, scriptName, seal, type SharedReview } from '@/share';
+import { getBlob, getBlobJson, getSetting, getStoredReview, setSetting } from './db';
 import { bytesToBase64 } from './helpers';
 import { getRemoteMcpConfig, reviewFiles } from './mcp-sync';
+import { buildPlaywrightSpec } from './repro';
 
 /** A share link of one review, as this browser keeps it: the key is in `url`, after the #. */
 export interface ShareLink {
@@ -11,6 +13,8 @@ export interface ShareLink {
   url: string;
   deleteToken: string;
   expiresAt: number;
+  /** The person included the Playwright scripts. Links from before this choice have none. */
+  scripts?: boolean;
 }
 
 /** What a viewer shows: the replay, the record of steps and requests, and the pictures. */
@@ -106,17 +110,37 @@ export function keptVoice(wav: Uint8Array<ArrayBuffer>, startedAt: number, kept:
 }
 
 /**
+ * The Playwright script of each capture, by file name, for the person to read before sharing. It
+ * comes from the frozen evidence of the review: without what the person cut or masked. No HAR goes
+ * with a link, so the scripts do not name one.
+ */
+export async function reviewScripts(reviewId: number): Promise<Record<string, string>> {
+  const review = await getStoredReview(reviewId);
+  const scripts: Record<string, string> = {};
+  for (const [index, item] of review.items.entries()) {
+    const n = index + 1;
+    const script = buildPlaywrightSpec(await getBlobJson<Evidence>(item.evidence), n, review.title, item.pageUrl);
+    if (script.length > MAX_SCRIPT_CHARS) throw new Error(`The Playwright script of recording ${n} is too large for a share link. Save the evidence ZIP instead.`);
+    scripts[scriptName(n)] = script;
+  }
+  return scripts;
+}
+
+/**
  * Makes a link that opens this review in any browser for 30 days. The review is encrypted here;
  * the server gets bytes it cannot read. A review that is shared already keeps its link.
  * `withVoice`: the sound of the person's voice goes too. The review page shows that a review has a
  * voice from `review.voice`, and asks the person on that ground, so the sound is only ever of the
  * notes in `review.voice`.
+ * `scripts`: the texts from `reviewScripts` that the person read and included. They go as they are,
+ * and are not made again here: the link holds what the person saw.
  */
-export async function shareReview(reviewId: number, withVoice = true): Promise<ShareLink> {
+export async function shareReview(reviewId: number, withVoice = true, scripts: Record<string, string> = {}): Promise<ShareLink> {
   const shared = await getShareLink(reviewId);
   if (shared) return shared;
   const { mp4Voice, ...review } = await getStoredReview(reviewId);
   const files = await reviewFiles(review, (name) => SHARED.test(name));
+  for (const [name, body] of Object.entries(scripts)) files[name] = { contentType: 'text/typescript; charset=utf-8', encoding: 'utf8', body };
   // What the review keeps of the voice (export.ts): the kept parts of each recording, or all of a
   // recording without cuts.
   const kept = review.items
@@ -141,7 +165,13 @@ export async function shareReview(reviewId: number, withVoice = true): Promise<S
   const res = await fetch(`${endpoint}/api/share`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
   if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `The share link was not made (HTTP ${res.status}).`);
   const made = (await res.json()) as { id: string; deleteToken: string; expiresAt: number };
-  const link: ShareLink = { id: made.id, url: `${endpoint}/s/${made.id}#${key}`, deleteToken: made.deleteToken, expiresAt: made.expiresAt };
+  const link: ShareLink = {
+    id: made.id,
+    url: `${endpoint}/s/${made.id}#${key}`,
+    deleteToken: made.deleteToken,
+    expiresAt: made.expiresAt,
+    ...(Object.keys(scripts).length ? { scripts: true } : {}),
+  };
   await setSetting(settingOf(reviewId), link);
   return link;
 }

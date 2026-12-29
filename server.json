@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sirv/sirv-lens",
+  "title": "Sirv Lens",
+  "description": "Read-only MCP server for reviewed browser replays, failed requests, and Playwright tests.",
+  "repository": {
+    "url": "https://github.com/sirv/native-browser-lens",
+    "source": "github"
+  },
+  "websiteUrl": "https://lens.sirv.studio",
+  "version": "0.16.3",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://lens.sirv.studio/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer followed by a space and the personal token from Lens Settings > Coding agents",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

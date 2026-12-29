@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive checkout bug playground · Sirv Lens</title>
+<meta name="description" content="Break a demo checkout in your browser, replay your own steps, and copy a Playwright test that checks whether the order went through. Nothing to install.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preload" href="/assets/outfit-latin-400-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/inter-latin-400-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/playground.css">
+<link rel="canonical" href="https://lens.sirv.studio/playground">
+<meta property="og:title" content="Break the checkout. Get the replay and the test.">
+<meta property="og:description" content="Place an order in a deliberately broken demo shop, replay your own steps, and copy the Playwright test.">
+<meta property="og:url" content="https://lens.sirv.studio/playground">
+<meta property="og:image" content="https://lens.sirv.studio/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="30" height="30">Sirv Lens</a>
+    <nav aria-label="Main">
+      <a href="/#how">How it works</a>
+      <a href="/#agents">For agents</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/support">Support</a>
+      <a class="btn btn-primary" href="/#download">Get Sirv Lens</a>
+    </nav>
+  </div>
+</header>
+
+<main class="play" id="main">
+  <section class="hero">
+    <div class="wrap">
+      <h1>Break the checkout and inspect the report</h1>
+      <p class="lede">Choose Standard or Express in the demo shop, then place the order. You get a replay of your own steps and a Playwright test you can run.</p>
+      <noscript><p class="lede">Turn on JavaScript to use the demo shop, or <a href="/example">open a finished report</a>.</p></noscript>
+      <p class="play-fixed" id="fixed" hidden>This is the fixed shop, so Express works. <a href="/playground">Go back to the broken one</a></p>
+
+      <div class="bench">
+        <div class="bench-shop">
+          <div class="window">
+            <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Journal Shop · Demo</span></div>
+            <div class="shop" id="shop">
+              <div class="shop-item"><i aria-hidden="true"></i><div><h2>Field journal</h2><span>Burnt orange · 160 pages</span></div><b>$24</b></div>
+              <fieldset>
+                <legend>Choose delivery</legend>
+                <label><input type="radio" name="shipping" value="standard" autocomplete="off" checked>Standard <small>3–5 days</small> <b>Free</b></label>
+                <label><input type="radio" name="shipping" value="express" autocomplete="off">Express <small>Tomorrow</small> <b>$6</b></label>
+              </fieldset>
+              <div class="shop-total">Total <b data-total>$24</b></div>
+              <button type="button" data-order>Place order</button>
+              <p role="status" data-status></p>
+            </div>
+          </div>
+          <div class="bench-foot">
+            <p id="hint" aria-live="polite">Standard works. Express has a bug. Try either one.</p>
+            <button type="button" class="btn btn-line" id="reset">Reset shop</button>
+          </div>
+        </div>
+
+        <section class="session" id="session" aria-labelledby="session-title">
+          <div class="session-head">
+            <h2 id="session-title">Your recorded session</h2>
+            <span id="badge">Ready</span>
+          </div>
+          <div id="player" hidden>
+            <div class="replay" id="replay"></div>
+            <div class="controls">
+              <button type="button" class="btn btn-primary" id="toggle">Play</button>
+              <input type="range" id="seek" min="0" max="1" step="1" value="0" aria-label="Position in the recording">
+              <span id="clock">0:00.0</span>
+            </div>
+          </div>
+          <p class="session-empty" id="empty">Choose a delivery option or press Place order. Each step shows up here as you do it.</p>
+          <ol class="log" id="log" aria-label="Steps and errors"></ol>
+          <p class="session-note">Recorded by a small script on this page, not by the extension. It sees only the demo shop, cuts pauses over 2.5 seconds, and sends nothing anywhere.</p>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="test" aria-labelledby="test-title">
+    <div class="wrap">
+      <div class="agent">
+        <div>
+          <h2 class="section-title" id="test-title">Generated Playwright test</h2>
+          <p class="section-lede">It opens this page, repeats your steps, and checks that the order went through.</p>
+          <label class="assert"><input type="checkbox" id="assert" autocomplete="off" checked><span><b>Include confirmation assertion</b> Sirv Lens exports your steps and a final screenshot. The expected result is a line you add, and this shows what it changes.</span></label>
+          <p class="mcp" id="verdict" aria-live="polite"></p>
+          <p class="mcp">Save it as <code>tests/checkout.spec.ts</code> in a Playwright project, then run <code>npx playwright test</code>.</p>
+        </div>
+        <div class="proof">
+          <figure class="record">
+            <figcaption class="record-name"><span>checkout.spec.ts</span><button type="button" class="btn btn-primary" id="copy" disabled>Copy Playwright test</button></figcaption>
+            <pre tabindex="0" aria-label="Generated Playwright test"><code id="spec">Your test is written here as you use the shop.</code></pre>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="download" aria-labelledby="install-title">
+    <div class="wrap">
+      <div class="install">
+        <h2 id="install-title">Catch the next bug on your own site</h2>
+        <p>Watch a site you test and Sirv Lens keeps up to 10 minutes per tab in memory. When something breaks, save the replay, the failed requests, and the Playwright test.</p>
+        <div class="actions">
+          <a class="btn btn-lg" data-browser="chromium" href="https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg">Add to Chrome, Edge, or Brave</a>
+          <a class="btn btn-lg" data-browser="firefox" href="https://addons.mozilla.org/firefox/addon/sirv-lens/">Add to Firefox</a>
+        </div>
+        <p class="fine">Free and open source. To see what the extension itself saves, <a href="/example">open a real checkout capture</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <a class="brand brand-sm" href="/"><img src="/assets/icon.svg" alt="" width="22" height="22">Sirv Lens</a>
+    <span>© 2026 Igor Varyvoda.</span>
+    <nav aria-label="Footer">
+      <a href="/privacy">Privacy</a>
+      <a href="/permissions">Permissions</a>
+      <a href="/terms">Terms</a>
+      <a href="/support">Support</a>
+      <a href="https://github.com/sirv/native-browser-lens">GitHub</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/site.js" defer></script>
+<script src="/assets/playground.js" type="module"></script>
+</body>
+</html>

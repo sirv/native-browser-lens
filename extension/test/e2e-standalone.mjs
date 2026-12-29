@@ -349,6 +349,14 @@ try {
       }),
     shareOrigin,
   );
+  // The person can include the Playwright script only after its text is on the page.
+  const withScript = reviewPage.getByRole('checkbox', { name: /Include Playwright test script/ });
+  if ((await withScript.isChecked()) || (await withScript.isEnabled())) throw new Error('The script choice must be off, and closed until the script is on the page');
+  await reviewPage.getByText('Review Playwright test script').click();
+  const script = await reviewPage.locator('.share-scripts code').innerText();
+  if (!script.includes("import { test } from '@playwright/test'")) throw new Error(`Not a Playwright script: ${script}`);
+  await withScript.check();
+  if (shots) await reviewShots('script');
   await reviewPage.getByRole('button', { name: 'Create share link' }).click();
   const linkBox = reviewPage.getByRole('textbox', { name: 'Share link' });
   await linkBox.waitFor({ timeout: 15_000 });
@@ -389,6 +397,9 @@ try {
   await controls.getByRole('slider', { name: 'Position in the recording' }).waitFor({ timeout: 5_000 });
   if ((await controls.locator('.share-track i[data-kind="fail"]').count()) === 0) throw new Error('The line of the shared replay has no mark for the failed request');
   if (await viewer.locator('.rr-controller').count()) throw new Error('The stock player controls are on the share page');
+  await viewer.getByText('Playwright test script', { exact: true }).click();
+  const received = await viewer.getByRole('region', { name: 'Exported Playwright test script' }).innerText();
+  if (received.trim() !== script.trim()) throw new Error(`The recipient got another script: ${received}`);
   if (shots) {
     await viewer.waitForTimeout(1500);
     await viewer.screenshot({ path: join(shots, 'share-desktop.png'), fullPage: true });
@@ -436,6 +447,7 @@ try {
   if (shots) await viewer.screenshot({ path: join(shots, 'share-wrong-key.png') });
   await reviewPage.getByRole('button', { name: 'Stop sharing' }).click();
   await reviewPage.getByRole('button', { name: 'Create share link' }).waitFor({ timeout: 10_000 });
+  if ((await withScript.isChecked()) || (await withScript.isEnabled())) throw new Error('A new link kept the script choice of the stopped one');
   if (kept.size !== 0) throw new Error('A stopped share is still on the server');
   await viewer.goto(link);
   await viewer.reload();

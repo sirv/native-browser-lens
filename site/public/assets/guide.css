@@ -1,0 +1,53 @@
+/* Guides rendered from Markdown: plain elements as direct children of <main class="guide">. Load after site.css. */
+main.guide { padding: 72px max(20px, (100% - 720px) / 2) 120px; background: radial-gradient(900px 420px at 50% -140px, var(--tint-strong), transparent 70%) no-repeat; }
+main.guide > :first-child { margin-top: 0; }
+
+main.guide h1 { font-size: clamp(2.3rem, 5.4vw, 3.6rem); line-height: 1.02; }
+main.guide h1 + p { margin-top: 22px; font-size: clamp(1.125rem, 1.6vw, 1.25rem); line-height: 1.55; color: var(--soft); }
+main.guide h2 { margin-top: 64px; font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.12; letter-spacing: -0.025em; scroll-margin-top: 96px; }
+main.guide h3 { margin-top: 36px; font-size: 1.25rem; line-height: 1.25; letter-spacing: -0.015em; scroll-margin-top: 96px; }
+main.guide :is(h1, h2, h3, p, li, blockquote) { overflow-wrap: break-word; }
+
+main.guide :is(p, ul, ol, blockquote, pre) { margin-top: 18px; }
+main.guide :is(p, li) { text-wrap: pretty; }
+main.guide a { font-weight: 500; }
+main.guide strong { font-weight: 650; }
+
+main.guide :is(ul, ol) { padding-left: 1.4em; }
+main.guide li { margin-top: 10px; padding-left: 4px; }
+main.guide li::marker { color: var(--blue-ink); font-weight: 600; }
+main.guide li > :is(p, ul, ol):first-child { margin-top: 0; }
+main.guide li > :is(ul, ol) { margin-top: 6px; }
+
+/* A top-level numbered list is a procedure: the homepage's step numbers. */
+main.guide > ol { list-style: none; padding: 0; margin-top: 28px; counter-reset: guide-step; }
+main.guide > ol > li { position: relative; margin: 0; padding: 3px 0 24px 54px; min-height: 40px; counter-increment: guide-step; }
+main.guide > ol > li::before { content: counter(guide-step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--blue-wash); color: var(--blue-ink); font: 650 1rem/1 var(--display); }
+main.guide > ol > li:last-child { padding-bottom: 0; }
+
+main.guide code { padding: 2px 6px; border-radius: 6px; background: var(--tint-strong); font-size: 0.875em; overflow-wrap: anywhere; }
+main.guide pre { padding: 20px 22px; border-radius: 14px; overflow-x: auto; background: #060912; color: var(--band-ink); box-shadow: 0 0 0 1px var(--band-line); font-size: 0.875rem; line-height: 1.7; tab-size: 2; }
+main.guide pre code { padding: 0; background: none; font-size: inherit; overflow-wrap: normal; }
+
+main.guide blockquote { margin-inline: 0; padding: 18px 22px; border-radius: 14px; background: var(--blue-wash); }
+main.guide blockquote > :first-child { margin-top: 0; }
+
+/* Films and pictures are wider than the text where the window has room. */
+main.guide :is(video, img) { width: 100%; margin-top: 28px; border-radius: 16px; background: var(--tint); box-shadow: var(--shadow-window); }
+main.guide p > :is(video, img):first-child { margin-top: 10px; }
+@media (min-width: 1040px) {
+  main.guide > :is(video, img), main.guide > p > :is(video, img):only-child { width: calc(100% + 200px); max-width: none; margin-left: -100px; }
+}
+@media (max-width: 760px) {
+  main.guide { padding-top: 44px; padding-bottom: 80px; }
+  main.guide h2 { margin-top: 48px; }
+  main.guide pre { padding: 16px; font-size: 0.8125rem; }
+}
+
+main.guide .clip video {
+  display: block;
+  width: min(100%, 380px, 42vh);
+  margin: 24px auto;
+  aspect-ratio: 9 / 16;
+}
+main.guide .clip summary { cursor: pointer; color: var(--blue-ink); }

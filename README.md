@@ -8,6 +8,10 @@ For a walkthrough, press **Record** and talk through what you expected.
 
 [Watch a checkout fail](https://lens.sirv.studio/example) · [Run the exported test](examples/checkout/) · [See the 24-second film](https://lens.sirv.studio/#film)
 
+[Break a demo checkout](https://lens.sirv.studio/playground) · [Watch four debugging videos](https://lens.sirv.studio/videos) · [Run the timing bugs](examples/timing/) · [Join the pilot](https://lens.sirv.studio/pilot)
+
+Setup guides for [Cursor](https://lens.sirv.studio/cursor), [Codex](https://lens.sirv.studio/codex) and [Claude Code](https://lens.sirv.studio/claude-code).
+
 ## Install
 
 - Chrome, Edge, Brave: [Chrome Web Store](https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg)
@@ -33,6 +37,10 @@ Review the report before you share it. Send a replay link that opens without Len
 ZIP to an issue, or [hand the review to a coding agent](#agents). The exported Playwright test
 repeats the actions and takes a screenshot. Add an assertion for the expected result to check a fix.
 
+To include a Playwright test in a new encrypted link, preview the script and select the checkbox before you create the link. The option starts off. Recipients can inspect and copy the script. Review it before running it.
+
+[Optional issue template for maintainers](examples/issue-template.md)
+
 ## Develop
 
 See [how Lens works](ARCHITECTURE.md).
@@ -55,7 +63,7 @@ Lens button. A `LENS_E2E` build grants the fixture sites ahead of time: never in
 
 ## Release
 
-1. Set the same version in `extension/package.json` and the two `plugin/*/plugin.json` files.
+1. Set the same version in `extension/package.json`, `server.json` and the two `plugin/*/plugin.json` files.
 2. `cd extension && LENS_STORE=1 pnpm zip && LENS_STORE=1 pnpm zip:firefox` makes the store
    packages in `.output/` (Chrome, Firefox, and the source archive that Firefox Add-ons asks for).
 3. A `v*` tag on `main` runs `.github/workflows/release.yml`: it builds the same packages and
@@ -89,7 +97,8 @@ Coding agents read the reviews a person synced, reproduce them and prove the fix
   how to read a review and prove a fix.
 
   ```
-  /plugin install sirv-lens --marketplace sirv/native-browser-lens
+  /plugin marketplace add sirv/native-browser-lens
+  /plugin install sirv-lens@sirv-lens
   ```
 
 - **No MCP?** "Save evidence ZIP" on a review gives the same files: the report, a Playwright test,

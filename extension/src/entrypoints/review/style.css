@@ -292,6 +292,25 @@
   font-family: var(--font-code);
   font-size: 12px;
 }
+/* The scripts as they go in the link: all of the text, in a box that scrolls. */
+.share-scripts figure {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+.share-scripts pre {
+  max-height: 320px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--background);
+  box-shadow: var(--app-shadow-hairline);
+  font: 400 12px/1.6 var(--font-code);
+  font-variant-ligatures: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 620px) {
   .row {
     grid-template-columns: minmax(0, 1fr);

@@ -16,3 +16,11 @@
 /assets/share.*
   ! Cache-Control
   Cache-Control: public, max-age=300
+
+/assets/playground.*
+  ! Cache-Control
+  Cache-Control: public, max-age=300
+
+/assets/guide.*
+  ! Cache-Control
+  Cache-Control: public, max-age=300

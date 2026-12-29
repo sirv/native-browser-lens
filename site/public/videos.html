@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four 20-second bug handoffs · Sirv Lens</title>
+<meta name="description" content="Each clip shows one real browser failure captured in Sirv Lens and turned into a replay, timeline, and Playwright starting point.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0d14" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preload" href="/assets/outfit-latin-400-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/inter-latin-400-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/guide.css">
+<link rel="canonical" href="https://lens.sirv.studio/videos">
+<meta property="og:title" content="Four 20-second bug handoffs">
+<meta property="og:description" content="Each clip shows one real browser failure captured in Sirv Lens and turned into a replay, timeline, and Playwright starting point.">
+<meta property="og:url" content="https://lens.sirv.studio/videos">
+<meta property="og:image" content="https://lens.sirv.studio/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="30" height="30">Sirv Lens</a>
+    <nav aria-label="Main">
+      <a href="/#how">How it works</a>
+      <a href="/#agents">For agents</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/support">Support</a>
+      <a class="btn btn-primary" href="/#download">Get Sirv Lens</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="guide">
+<h1>Four 20-second bug handoffs</h1>
+<p>Each clip shows one real browser failure captured in Sirv Lens and turned into a replay, timeline, and Playwright starting point. Watch how Instant replay records clicks and request timing on a watched tab, why an exported test needs an outcome assertion, and how a coding agent picks up a synced review over Remote MCP.</p>
+<section class="clip">
+  <h2>Playwright passed green while checkout failed</h2>
+  <video controls playsinline preload="none" aria-label="Playwright passed green while checkout failed" poster="/assets/lens-0.jpg" src="/assets/lens-0.mp4"></video>
+  <details><summary>Transcript</summary><p>Express fails on checkout with HTTP 500. Lens captures HTTP 500 on POST /orders/express. The exported Playwright test still passes green. One status assertion catches the broken order. Fix Express and re-run Playwright green.</p></details>
+</section>
+<section class="clip">
+  <h2>Double-click created two orders for $48</h2>
+  <video controls playsinline preload="none" aria-label="Double-click created two orders for $48" poster="/assets/lens-1.jpg" src="/assets/lens-1.mp4"></video>
+  <details><summary>Transcript</summary><p>A quick double-click hits Place order twice. Two duplicate orders go through for $48. Lens timeline shows two HTTP 201 POST requests. Disable the submit button while sending. Re-test confirms one order placed for $24.</p></details>
+</section>
+<section class="clip">
+  <h2>Stale search response overwrote Blue results</h2>
+  <video controls playsinline preload="none" aria-label="Stale search response overwrote Blue results" poster="/assets/lens-2.jpg" src="/assets/lens-2.mp4"></video>
+  <details><summary>Transcript</summary><p>Type blue quickly in the search box. The page shows wrong Black and Blue results. Lens shows the bl reply arriving after blue. Ignore stale replies from older requests. Search settles on the single Blue result.</p></details>
+</section>
+<section class="clip">
+  <h2>Codex fixes broken Express checkout via MCP</h2>
+  <video controls playsinline preload="none" aria-label="Codex fixes broken Express checkout via MCP" poster="/assets/lens-3.jpg" src="/assets/lens-3.mp4"></video>
+  <details><summary>Transcript</summary><p>Sync the public demo review to Codex over MCP. Codex reads the failures and generated test. A status assertion turns the local test red. Codex patches Express to return HTTP 201. Playwright re-runs green on the fixed shop.</p></details>
+</section>
+<p><a href="/playground">Try the interactive checkout playground</a> · <a href="/example">Inspect the live checkout report</a></p>
+<p><a href="https://github.com/sirv/native-browser-lens/tree/main/examples/timing">Run the double-click and search examples</a> · <a href="/codex">Set up Codex</a></p>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <a class="brand brand-sm" href="/"><img src="/assets/icon.svg" alt="" width="22" height="22">Sirv Lens</a>
+    <span>© 2026 Igor Varyvoda.</span>
+    <nav aria-label="Footer">
+      <a href="/privacy">Privacy</a>
+      <a href="/permissions">Permissions</a>
+      <a href="/terms">Terms</a>
+      <a href="/support">Support</a>
+      <a href="https://github.com/sirv/native-browser-lens">GitHub</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/site.js" defer></script>
+
+</body>
+</html>

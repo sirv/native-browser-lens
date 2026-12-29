@@ -38,6 +38,27 @@ export async function unseal<T>(blob: Uint8Array<ArrayBuffer>, key: string): Pro
   return JSON.parse(new TextDecoder().decode(await through(packed, new DecompressionStream('gzip')))) as T;
 }
 
+/** The most characters of one Playwright script in a link: far above any recorded flow. */
+export const MAX_SCRIPT_CHARS = 512 * 1024;
+export const scriptName = (n: number) => `capture-${n}.spec.ts`;
+
+/**
+ * Code with every character that a reader cannot see written as its \u escape. Without this, a page
+ * could hide or reorder code with zero-width and direction characters. In a string literal the
+ * escape is the same character, so the script does the same thing.
+ */
+export const visibleCode = (code: string) =>
+  code.replace(/(?![\n\t])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, (hidden) =>
+    hidden.replace(/[^]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`),
+  );
+
+/** The script of capture `n` as text to read; null when the sender did not include one. Anybody can make a link: its content is not trusted. */
+export function sharedScript(files: SharedReview['files'], n: number): string | null {
+  const file = files[scriptName(n)];
+  if (file?.encoding !== 'utf8' || typeof file.body !== 'string' || !file.body || file.body.length > MAX_SCRIPT_CHARS) return null;
+  return visibleCode(file.body);
+}
+
 /** What a share link holds: the reviewed report and the files a viewer shows. */
 export interface SharedReview {
   v: 1;

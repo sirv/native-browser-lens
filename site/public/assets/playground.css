@@ -1,0 +1,81 @@
+/* The checkout playground: the demo shop on its stage, and what the page recorded beside it. */
+.play .hero { padding: 44px 0 0; overflow: visible; }
+.play .hero h1 { font-size: clamp(2.1rem, 4.6vw, 3.4rem); }
+.play .lede { margin-top: 16px; font-size: clamp(1.0625rem, 1.4vw, 1.1875rem); }
+.play-fixed { width: fit-content; margin: 20px auto 0; padding: 8px 16px; border-radius: 10px; background: var(--blue-wash); font-size: 0.9375rem; }
+
+.bench { margin-top: 36px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; text-align: left; align-items: start; }
+.bench-shop { border-radius: 24px; padding: 32px; background: linear-gradient(160deg, var(--tint), var(--tint-strong)); }
+.bench .window { max-width: 520px; margin-inline: auto; border-radius: 14px; animation: none; }
+.bench-foot { max-width: 520px; margin: 20px auto 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 48px; font-size: 0.9375rem; line-height: 1.45; }
+
+/* The shop has its own look, as in examples/checkout. It stays light in dark mode, like any other site. */
+.shop { position: relative; color-scheme: light; padding: 26px 30px 18px; background: #fffefa; color: #17392f; font: 1.0625rem/1.4 system-ui, sans-serif; }
+.shop h2 { font: 400 1.9rem/1.15 Georgia, serif; letter-spacing: -0.03em; }
+.shop b { margin-left: auto; font-weight: 600; }
+.shop-item, .shop label, .shop-total { display: flex; align-items: center; gap: 12px; }
+.shop-item { padding-bottom: 18px; border-bottom: 1px solid #dcded8; }
+.shop-item i { flex: none; width: 42px; height: 54px; margin-right: 6px; border-radius: 2px 5px 5px 2px; background: linear-gradient(90deg, #c55a25 12%, #f18244 12%); box-shadow: inset 0 -4px #9f471f; transform: rotate(-8deg); }
+.shop-item span, .shop small { font-size: 0.9375rem; color: #52625a; }
+.shop fieldset { margin: 18px 0 0; padding: 0; border: 0; min-width: 0; }
+.shop legend { padding: 0; font-weight: 600; }
+.shop label { margin-top: 10px; padding: 12px; border: 2px solid #dcded8; border-radius: 9px; cursor: pointer; }
+.shop label:has(:checked) { border-color: #1c654c; background: #eef7f1; }
+.shop label:has(:focus-visible) { outline: 2px solid #1c654c; outline-offset: 3px; }
+.shop input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #176147; }
+.shop input:focus-visible { outline: none; }
+.shop-total { margin: 16px 0; font-weight: 600; }
+.shop button { width: 100%; padding: 13px; border: 0; border-radius: 9px; background: #174932; color: #fff; font: 600 1.0625rem/1.3 system-ui, sans-serif; cursor: pointer; }
+.shop button:hover { background: #216945; }
+.shop button:focus-visible { outline-color: #1c654c; }
+.shop [data-status] { margin-top: 12px; min-height: 1.4em; color: #a12c15; font-weight: 600; text-align: center; }
+.shop [data-status][data-ok] { color: #176147; }
+
+/* The recording */
+.session { scroll-margin-top: 88px; border-radius: 24px; padding: 24px; background: var(--card); box-shadow: var(--shadow-card); }
+.session-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.session-head h2 { font-size: 1.375rem; letter-spacing: -0.02em; }
+#badge { flex: none; padding: 5px 11px; border-radius: 999px; background: var(--tint-strong); color: var(--soft); font: 600 0.8125rem/1.2 var(--body); }
+#badge[data-kind='live'], #badge[data-kind='ok'] { background: var(--blue-wash); color: var(--blue-ink); }
+#badge[data-kind='fail'] { background: color-mix(in srgb, var(--fail) 12%, var(--card)); color: var(--fail); }
+.session-empty { margin-top: 20px; padding: 44px 28px; border-radius: 14px; background: var(--tint); color: var(--soft); text-align: center; text-wrap: balance; }
+.session-note { margin-top: 18px; font-size: 0.8125rem; line-height: 1.5; color: var(--soft); }
+#player { margin-top: 18px; }
+.replay { position: relative; max-width: 400px; margin-inline: auto; overflow: hidden; border-radius: 12px; background: #fffefa; box-shadow: 0 0 0 1px var(--line); }
+.replay .shop { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.replay [data-hit] { outline: 4px solid var(--blue); outline-offset: 3px; }
+.replay-cursor { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; border: 3px solid #fff; background: var(--blue); box-shadow: 0 3px 10px rgb(14 23 48 / 45%); }
+.controls { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.controls .btn { min-width: 78px; }
+.controls input { flex: 1; min-width: 0; height: 24px; margin: 0; accent-color: var(--blue); cursor: pointer; }
+#clock { font: 500 0.8125rem/1 var(--body); font-variant-numeric: tabular-nums; color: var(--soft); white-space: nowrap; }
+.log { list-style: none; margin-top: 14px; padding: 0; max-height: 340px; overflow: auto; }
+.log:empty { display: none; }
+.log button { display: flex; gap: 14px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 400 0.9375rem/1.4 var(--body); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.log button:hover { background: var(--tint); }
+.log button:focus-visible { outline-offset: -2px; }
+.log button[aria-current] { background: var(--blue-wash); }
+.log button[data-fail] { color: var(--fail); }
+.log span { flex: none; color: var(--soft); font-size: 0.8125rem; line-height: 1.6; font-variant-numeric: tabular-nums; }
+
+/* The test: the site's dark panel, with a switch for the line that decides what a pass means. */
+.play .agent { align-items: start; }
+.assert { display: flex; gap: 14px; margin-top: 28px; cursor: pointer; font-size: 0.975rem; color: var(--band-soft); }
+.assert input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--blue); }
+.assert b { display: block; color: var(--band-ink); font-weight: 600; }
+.play #verdict { color: var(--band-ink); min-height: 3.2em; }
+.play .record-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-right: 12px; }
+.play .btn:disabled { opacity: 0.45; cursor: default; }
+.play .agent :focus-visible { outline-color: #8fb1ff; }
+.play #download { padding-top: 0; }
+
+@media (min-width: 960px) {
+  .bench { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
+  .bench-shop { position: sticky; top: 88px; }
+}
+@media (max-width: 760px) {
+  .bench-shop { padding: 16px; border-radius: 20px; }
+  .session { padding: 20px 16px; border-radius: 20px; }
+  .shop { padding: 20px 18px 14px; }
+  .shop h2 { font-size: 1.6rem; }
+}
