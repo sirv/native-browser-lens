@@ -52,6 +52,9 @@ codex mcp add sirv-lens --url https://lens.sirv.studio/mcp --bearer-token-env-va
 </li>
 <li>On a review in Lens, click <strong>Sync and copy prompt</strong>, or choose <strong>Save evidence ZIP</strong> to work from local files without Remote MCP.</li>
 </ol>
+<h3>Optional Sirv Lens skill</h3>
+<pre tabindex="0"><code>codex plugin marketplace add sirv/native-browser-lens
+codex plugin add sirv-lens@sirv-lens</code></pre>
 <h2>Checkout workflow and outcome assertion</h2>
 <p>Start the local demo checkout from <a href="https://github.com/sirv/native-browser-lens/tree/main/examples/checkout">examples/checkout</a> with <code>node examples/checkout/shop.mjs</code>. Standard delivery confirms at $24 while Express sends <code>POST /orders/express</code> at $30 and returns HTTP 500.</p>
 <p>Codex reads the review with <code>get_review</code>, isolates the HTTP 500 with <code>query_review_evidence</code>, and pulls the test rewritten for <code>http://127.0.0.1:4178</code> through <code>playwright_test</code>. Exported specs repeat the recorded clicks and take a screenshot, so adding one outcome assertion makes Playwright fail until the handler is repaired.</p>

@@ -101,6 +101,15 @@ Coding agents read the reviews a person synced, reproduce them and prove the fix
   /plugin install sirv-lens@sirv-lens
   ```
 
+  In Codex, run
+
+  ```sh
+  codex plugin marketplace add sirv/native-browser-lens
+  codex plugin add sirv-lens@sirv-lens
+  ```
+
+  [Remote server in the MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.sirv%2Fsirv-lens/versions/latest)
+
 - **No MCP?** "Save evidence ZIP" on a review gives the same files: the report, a Playwright test,
   the available screenshots and replay, and a HAR when Lens captured response bodies.
 
