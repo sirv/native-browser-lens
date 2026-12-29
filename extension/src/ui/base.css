@@ -99,6 +99,9 @@ code,
   font-size: 12px;
 }
 .label {
+  /* A label is also a heading at times: it stays in the text face. */
+  font-family: var(--font-ui);
+  letter-spacing: 0;
   font-size: 12px;
   font-weight: 500;
   color: var(--muted-foreground);
@@ -329,6 +332,22 @@ code,
   flex: none;
   margin-top: 1px;
 }
+/* An action inside a notice takes its colour and shows that it is a button. */
+.notice .btn-ghost {
+  height: 24px;
+  margin: 2px 4px 0 0;
+  background: color-mix(in oklch, currentColor 10%, transparent);
+  color: inherit;
+}
+.notice .btn-ghost:hover:not(:disabled) {
+  background: color-mix(in oklch, currentColor 18%, transparent);
+}
+/* The speech model: what it is, then its download on a line of its own. */
+.model-ask {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
 /* The app is down: on top of every page until it answers. */
 .app-status {
   position: sticky;
@@ -527,6 +546,13 @@ code,
 }
 .findings-edit > .btn {
   justify-self: start;
+  margin-left: -8px;
+}
+.findings-edit li > .btn {
+  color: var(--muted-foreground);
+}
+.findings-edit li > .btn:hover {
+  color: var(--foreground);
 }
 /* The title field wraps a long title (Notes): sized to its text where the browser can. */
 textarea.title-input {
@@ -552,6 +578,23 @@ textarea.title-input {
 }
 .choice-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* One choice of the grid is a tile: all of it takes the click, and the chosen one stands out. */
+.choice-grid > .check {
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  background: var(--background);
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease);
+}
+.choice-grid > .check:hover {
+  border-color: var(--border);
+}
+.choice-grid > .check:has(input:checked) {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 7%, var(--background));
 }
 /* The fields that follow a choice. */
 .reveal {

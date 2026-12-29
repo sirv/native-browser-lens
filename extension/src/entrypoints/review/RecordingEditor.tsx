@@ -21,7 +21,7 @@ import type { Locator } from '@/protocol/Locator';
 import type { Point } from '@/protocol/Point';
 import type { TimeRange } from '@/protocol/TimeRange';
 import type { VoiceNote } from '@/protocol/VoiceNote';
-import { AddNoteIcon, CutIcon, DeleteIcon, PenIcon, TargetIcon, ViewIcon } from '@/ui/icons';
+import { AddNoteIcon, CloseIcon, CutIcon, DeleteIcon, PenIcon, TargetIcon, ViewIcon } from '@/ui/icons';
 import { VoiceProgress } from '../sidepanel/Voice';
 import { offlineEvents } from '@/replay-offline';
 import { Filmstrip } from './Filmstrip';
@@ -772,55 +772,56 @@ export function RecordingEditor({
             ))}
           </select>
           <Jump disabled={!span} now={now} kind={jumpKind} onKind={setChosenKind} times={jumpTimes} onSeek={seek} />
-          <span className="spacer" />
-          {selection ? (
-            <>
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                onClick={() => (change({ ...edits, cuts: [...edits.cuts, selection] }), setSelection(null), setCutting(false))}
-              >
-                Cut {clock(selection.to - selection.from)} out
-              </button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelection(null)}>
-                Clear
-              </button>
-            </>
-          ) : (
-            cutting && <span className="small muted">Drag across the part to cut</span>
-          )}
-          <button
-            type="button"
-            className={cutting ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
-            aria-pressed={cutting}
-            title="Select a part of the timeline to cut out"
-            onClick={() => (setCutting(!cutting), setSelection(null))}
-            disabled={!span}
-          >
-            <CutIcon /> Cut
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => startNote()} disabled={!span}>
-            <AddNoteIcon /> Note
-          </button>
-          <button
-            type="button"
-            className={tool === 'highlight' ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
-            aria-pressed={tool === 'highlight'}
-            title="Point at an element and click it"
-            onClick={() => choose('highlight')}
-            disabled={!span}
-          >
-            <TargetIcon /> {tool === 'highlight' ? 'Click an element' : 'Highlight'}
-          </button>
-          <button
-            type="button"
-            className={tool === 'draw' ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
-            aria-pressed={tool === 'draw'}
-            onClick={() => choose('draw')}
-            disabled={!span}
-          >
-            <PenIcon /> {tool === 'draw' ? 'Done drawing' : 'Draw'}
-          </button>
+          <div className="edit-tools" role="group" aria-label="Edit">
+            {selection ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => (change({ ...edits, cuts: [...edits.cuts, selection] }), setSelection(null), setCutting(false))}
+                >
+                  Cut {clock(selection.to - selection.from)} out
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelection(null)}>
+                  Clear
+                </button>
+              </>
+            ) : (
+              cutting && <span className="small muted">Drag across the part to cut</span>
+            )}
+            <button
+              type="button"
+              className={cutting ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+              aria-pressed={cutting}
+              title="Select a part of the timeline to cut out"
+              onClick={() => (setCutting(!cutting), setSelection(null))}
+              disabled={!span}
+            >
+              <CutIcon /> Cut
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => startNote()} disabled={!span}>
+              <AddNoteIcon /> Note
+            </button>
+            <button
+              type="button"
+              className={tool === 'highlight' ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+              aria-pressed={tool === 'highlight'}
+              title="Point at an element and click it"
+              onClick={() => choose('highlight')}
+              disabled={!span}
+            >
+              <TargetIcon /> {tool === 'highlight' ? 'Click an element' : 'Highlight'}
+            </button>
+            <button
+              type="button"
+              className={tool === 'draw' ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+              aria-pressed={tool === 'draw'}
+              onClick={() => choose('draw')}
+              disabled={!span}
+            >
+              <PenIcon /> {tool === 'draw' ? 'Done drawing' : 'Draw'}
+            </button>
+          </div>
         </div>
 
         <div
@@ -858,7 +859,7 @@ export function RecordingEditor({
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => change({ ...edits, cuts: edits.cuts.filter((_, j) => j !== i) })}
                   >
-                    ×
+                    <CloseIcon size={12} />
                   </button>
                 </span>
               ))}

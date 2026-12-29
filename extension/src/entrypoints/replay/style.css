@@ -1,7 +1,7 @@
 .page.recording {
   max-width: 1840px;
   gap: 16px;
-  padding: 20px 24px 24px;
+  padding: 20px var(--page-pad) 24px;
   container-type: inline-size;
 }
 /* The report's title, one line about the recording, the save state and the next step, in one row. */
@@ -44,5 +44,14 @@
   }
   .recording .editor-title h1 {
     white-space: normal;
+  }
+}
+/* A phone: the title has its own line, then the save state and the next step at the two ends. */
+@container (max-width: 560px) {
+  .editor-title {
+    flex: 1 1 100%;
+  }
+  .recording .editor-head {
+    justify-content: space-between;
   }
 }

@@ -103,3 +103,6 @@ export const MicOffIcon = make(MicOff01Icon);
 import { HardDriveIcon, InformationCircleIcon } from '@hugeicons/core-free-icons';
 export const StorageIcon = make(HardDriveIcon);
 export const InfoIcon = make(InformationCircleIcon);
+// What removes a tag, a finding, a cut or a screenshot.
+import { Cancel01Icon } from '@hugeicons/core-free-icons';
+export const CloseIcon = make(Cancel01Icon);

@@ -71,7 +71,7 @@ export default defineConfig({
     if (process.env.LENS_E2E && process.env.LENS_STORE) throw new Error('LENS_E2E and LENS_STORE together: unset LENS_E2E for a store build');
     return {
       name: 'Sirv Lens',
-      description: 'Record a bug with your voice: get a task with the steps, network errors and a replay. Runs completely in your browser.',
+      description: 'Save a bug after it happens on a watched site. Share a replay, failed requests and a Playwright test. Free, no account.',
       permissions: [
         'storage',
         'tabs',

@@ -29,7 +29,8 @@
   border-radius: var(--radius-card);
   /* The replay keeps the colours of the recorded page in both themes: a white ground, light scheme. */
   background: #fff;
-  box-shadow: var(--app-shadow-hairline);
+  /* A full line: a white page has no edge of its own on the light theme. */
+  box-shadow: 0 0 0 1px var(--border);
 }
 /* rrweb-player floats its box; flow-root keeps the stage as tall as the replay. The stage clips the
    replay to the card's corners; the View menu may open past them. */
@@ -116,6 +117,31 @@
   align-items: center;
   gap: 8px;
 }
+/* The tools stay together when the row wraps. */
+.edit-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+@container (max-width: 850px) {
+  .edit-tools {
+    justify-content: flex-start;
+  }
+}
+@container (max-width: 560px) {
+  .controls .jump {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .edit-tools {
+    width: 100%;
+    margin-left: 0;
+  }
+}
 .play {
   display: grid;
   place-items: center;
@@ -174,6 +200,8 @@
   left: 0;
   right: 0;
   height: 20px;
+  /* A time close to the end does not widen the page. */
+  overflow: hidden;
   border-bottom: 1px solid var(--border-subtle);
 }
 .tick {
@@ -186,6 +214,11 @@
   font-variant-numeric: tabular-nums;
   color: var(--muted-foreground);
   pointer-events: none;
+}
+/* The first time starts after the playhead's knob and the trim handle. */
+.tick:first-child {
+  padding-left: 12px;
+  border-left: 0;
 }
 .lane {
   left: 0;
@@ -226,6 +259,8 @@
   position: absolute;
   top: 3px;
   right: 3px;
+  display: grid;
+  place-items: center;
   width: 18px;
   height: 18px;
   padding: 0;
@@ -233,7 +268,6 @@
   border-radius: 50%;
   background: var(--danger);
   color: var(--on-danger, #fff);
-  font: 700 12px/18px var(--font-ui);
   cursor: pointer;
 }
 .timeline .speech {
@@ -736,6 +770,8 @@
   position: absolute;
   top: 4px;
   right: 4px;
+  display: grid;
+  place-items: center;
   width: 20px;
   height: 20px;
   padding: 0;
@@ -743,6 +779,5 @@
   border-radius: 50%;
   background: oklch(0 0 0 / 65%);
   color: #fff;
-  font: 700 12px/20px var(--font-ui);
   cursor: pointer;
 }

@@ -37,7 +37,7 @@ export function Attachments({
       <div className="row-text">
         <h3>Evidence files</h3>
         <p className="small muted">
-          A ZIP with report.md, the Playwright test that repeats your steps, the HAR, the screenshots, the timeline and the replay.
+          The ZIP includes the report, timeline and Playwright test, plus any available screenshots, replay and network archive (HAR).
         </p>
       </div>
       <div className="row-actions">

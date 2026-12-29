@@ -23,22 +23,29 @@
 }
 @media (max-width: 760px) {
   .review-item {
-    grid-template-columns: 1fr;
+    /* A full-size capture must shrink to the card even when the image is wider than the window. */
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .review-shot {
   display: block;
   width: 100%;
-  min-height: 160px;
+  align-self: start;
   border-radius: var(--radius);
   box-shadow: var(--app-shadow-hairline);
   background: var(--muted);
+}
+.review-shot.skeleton {
+  min-height: 160px;
 }
 .review-side {
   display: grid;
   align-content: start;
   justify-items: start;
   gap: 12px;
+}
+.review-side > .btn {
+  margin-left: -8px;
 }
 .url {
   overflow-wrap: anywhere;
@@ -129,7 +136,6 @@
   /* One reading column: the report is text, and its actions sit at the end of each line. */
   max-width: 800px;
   gap: 16px;
-  padding-top: 40px;
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
 }
@@ -548,6 +554,19 @@ fieldset.split legend {
   color: var(--danger-foreground);
 }
 @media (max-width: 620px) {
+  .review .page-head h1 {
+    font-size: 21px;
+  }
+  .review .summary {
+    padding: 14px 14px 8px;
+  }
+  .summary-foot {
+    margin: 0 -14px;
+    padding: 8px 14px 0;
+  }
+  .summary-foot .btn {
+    margin-left: -8px;
+  }
   .row.rec-row {
     grid-template-columns: auto minmax(0, 1fr);
   }

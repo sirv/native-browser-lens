@@ -597,7 +597,7 @@ export function Review({ observation: id }: { observation: number }) {
                 autoOpen={autoDraft === review.id}
               />
             ) : destinationError ? <span role="alert">{destinationError}</span> : destinations ? (
-              <span className="small muted">Choose where you track issues. Lens then sends this report there.</span>
+              <span className="small muted">Choose a destination to see how to send or copy this report.</span>
             ) : null}
           </footer>
         </>
@@ -693,7 +693,7 @@ export function Review({ observation: id }: { observation: number }) {
             </div>
           )}
           <footer className="action-bar action-bar-end">
-            <span className="small muted">Nothing leaves your computer until you create the review.</span>
+            <span className="small muted">Check what’s included before you share the report.</span>
             <button
               type="button"
               className={quickLabel ? 'btn btn-secondary' : 'btn btn-primary'}

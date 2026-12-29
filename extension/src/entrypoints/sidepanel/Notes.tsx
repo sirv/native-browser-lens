@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { LensError, type LensClient } from '@/lens-client';
 import type { Observation } from '@/protocol/Observation';
 import { joinNotes, splitNotes } from '@/findings';
+import { CloseIcon } from '@/ui/icons';
 
 /**
  * Tags as chips: Enter, a comma or leaving the field adds one, × or Backspace in an empty field
@@ -21,7 +22,7 @@ function TagChips({ tags, onChange, onDraft }: { tags: string[]; onChange: (tags
         <span key={tag} className="tag-chip">
           {tag}
           <button type="button" aria-label={`Remove tag ${tag}`} onClick={() => onChange(tags.filter((t) => t !== tag))}>
-            ×
+            <CloseIcon size={12} />
           </button>
         </span>
       ))}
@@ -250,7 +251,7 @@ export function Notes({
                   title="Remove this finding"
                   onClick={() => setParts(parts.findings!.filter((_, k) => k !== i), parts.rest)}
                 >
-                  ×
+                  <CloseIcon size={14} />
                 </button>
               </li>
             ))}

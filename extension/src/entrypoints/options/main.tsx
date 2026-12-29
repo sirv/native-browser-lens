@@ -108,7 +108,7 @@ const PANELS: Record<PanelId, { name: string; icon: typeof LinkIcon; setup?: [st
   finish: {
     name: 'Finish',
     icon: RocketIcon,
-    setup: ['You are ready to record', 'Open a site, open the Lens side panel and press Record.'],
+    setup: ['You’re ready to use Lens', 'Open the site you want to test, then open the Lens side panel.'],
     text: '',
   },
   privacy: {
@@ -531,8 +531,8 @@ function SetupSummary({
         <div className="notice setup-complete-banner" data-tone="info" role="status">
           <DoneIcon size={16} />
           <div>
-            <strong>The setup is done.</strong> Open the Lens side panel on a tab, allow the site and press{' '}
-            <strong>Record</strong>.
+            Choose <strong>Watch this site</strong> to keep the last 10 minutes available for instant replay, or{' '}
+            <strong>Record this site</strong> to start a recording.
           </div>
         </div>
       )}
@@ -1220,7 +1220,7 @@ function CodingAgents() {
           {config.token && (
             <div className="section">
               <p className="label">Connect Claude Code</p>
-              <pre className="code small" style={{ overflowX: 'auto', padding: '8px' }}>
+              <pre className="code command-line">
                 {claudeCmd}
               </pre>
               <div className="actions">
@@ -1263,7 +1263,7 @@ function WatchedSites({ client }: { client: LensClient }) {
         Lens reads these sites while you browse them. It keeps the last 10 minutes of each tab in memory, so an instant
         replay can save a problem after it happened. Nothing is saved until you record or save a replay.
       </p>
-      {sites?.length === 0 && <p className="small">No site yet. Record a site from the side panel to add it.</p>}
+      {sites?.length === 0 && <p className="small">No watched sites yet. Open a site and choose “Watch this site” or “Record this site” in the Lens side panel.</p>}
       {sites && sites.length > 0 && (
         <ul className="watched-list small">
           {sites.map((origin) => (

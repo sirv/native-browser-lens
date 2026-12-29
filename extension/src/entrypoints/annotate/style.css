@@ -48,6 +48,9 @@
   .tool-label {
     display: none;
   }
+  .toolbar {
+    padding-inline: 16px;
+  }
 }
 .swatches {
   display: inline-flex;
@@ -78,6 +81,9 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
+}
+.zoom [aria-pressed='true'] {
+  background: var(--muted);
 }
 .zoom .num {
   min-width: 52px;

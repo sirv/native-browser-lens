@@ -30,6 +30,7 @@
   gap: 6px;
   min-width: 0;
   margin-left: auto;
+  padding-left: 3px;
   overflow: hidden;
   font-size: 12px;
   color: var(--muted-foreground);
@@ -55,6 +56,8 @@
 /* ---------- Site card + capture ---------- */
 .site {
   display: grid;
+  /* The microphone levels are wider than a narrow panel: the column clips them, it does not grow. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 12px;
 }
@@ -94,7 +97,8 @@
   display: inline-flex;
   gap: 3px;
 }
-@container (max-width: 300px) {
+/* The keys sit at the end of the button; below this width they would touch its name. */
+@container (max-width: 359px) {
   .keys {
     display: none;
   }
@@ -228,8 +232,7 @@
 }
 .obs-row {
   display: grid;
-  /* The last column keeps room for Open task and Delete, so they never cover the text. */
-  grid-template-columns: 64px minmax(0, 1fr) minmax(56px, auto);
+  grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: start;
   gap: 10px;
   width: calc(100% + 16px);
@@ -280,6 +283,11 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Open task and Delete show over the end of these lines: the lines keep that room free. */
+.obs-headline,
+.obs-meta {
+  padding-right: 52px;
+}
 .obs-meta {
   display: flex;
   flex-wrap: wrap;
@@ -320,6 +328,13 @@
 .obs-task:focus-visible {
   opacity: 1;
 }
+/* A touch screen has no hover. */
+@media (hover: none) {
+  .obs-delete,
+  .obs-task {
+    opacity: 1;
+  }
+}
 /* Search and filter above a long list. */
 .obs-tools {
   display: grid;
@@ -335,14 +350,34 @@
 }
 .empty {
   display: grid;
-  gap: 8px;
-  padding: 16px 0;
+  gap: 12px;
 }
 .first-steps {
   display: grid;
-  gap: 4px;
+  gap: 10px;
   margin: 0;
-  padding-left: 18px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.first-steps li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  line-height: 20px;
+  text-wrap: pretty;
+  counter-increment: step;
+}
+.first-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--foreground);
+  font: 600 11px/1 var(--font-ui);
 }
 .list-skeleton {
   display: grid;
@@ -401,7 +436,7 @@
 .detail-actions {
   position: sticky;
   bottom: 0;
-  padding: 10px 0 0;
+  padding: 8px 0 0;
   background: linear-gradient(transparent, var(--background) 30%);
 }
 
@@ -503,15 +538,28 @@
   color: var(--muted-foreground);
   text-decoration-color: var(--border);
 }
-.site > .link {
-  justify-self: start;
-}
 .fail {
   color: var(--danger-foreground);
 }
+/* What a recording holds, and what Lens may read: apart from the two actions above. */
 .record-options {
   display: grid;
-  gap: 8px;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.check-hint {
+  display: block;
+}
+.site-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-top: 2px;
+}
+.site-links .link {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .record-options .check svg {
   vertical-align: -2px;
@@ -640,6 +688,11 @@
 .live-actions[data-confirm] {
   grid-template-columns: 1fr 1fr;
 }
+/* Both names fit side by side at 320px. Never one above the other: the discard would then be where Cancel was. */
+.live-actions[data-confirm] .btn {
+  padding-inline: 6px;
+  font-size: 13px;
+}
 .live-mark {
   min-width: 6.5em;
 }
@@ -651,30 +704,46 @@
   text-wrap: pretty;
 }
 
-/* With recordings in the list, the card of the site is one line; its options open on demand. */
-.record-more {
+/* Record and Instant replay: one above the other, or side by side in the compact card. */
+.record-actions {
   display: grid;
   gap: 8px;
-  justify-items: start;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
+}
+.record-actions[data-compact] {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
 }
 .record-go {
   position: relative;
 }
-/* Instant replay: its button, and what it saves (or the error Lens just saw). */
-.replay {
+.watch-site {
+  height: auto;
+  min-height: 36px;
+  padding-block: 6px;
+  line-height: 1.3;
+  white-space: normal;
+}
+.record-go .rec-dot {
+  margin: 0 2px 0 0;
+}
+/* What an instant replay keeps, or the error that Lens just saw: the same height, so nothing below moves. */
+.replay-kept {
+  padding: 4px 0;
+}
+.replay-seen {
   display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.replay[data-large] {
-  display: grid;
   gap: 6px;
-}
-.replay [data-tone='warning'] {
+  margin: 0 -4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--card-warning);
+  box-shadow: inset 0 0 0 1px var(--border-warning);
   color: var(--warning-foreground);
   font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.replay-seen svg {
+  flex: none;
+  margin-top: 1.5px;
 }
 .record-go .keys {
   position: absolute;
@@ -722,13 +791,6 @@ span.hero {
   border: 0;
   border-radius: 0;
 }
-.hero::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, oklch(0 0 0 / 45%), transparent 45%);
-  pointer-events: none;
-}
 .hero-play {
   position: absolute;
   top: 50%;
@@ -756,12 +818,16 @@ span.hero {
 }
 .hero-badge {
   position: absolute;
-  left: 10px;
+  left: 8px;
   bottom: 8px;
   z-index: 1;
+  max-width: calc(100% - 16px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  /* Its own ground: a page of any colour stays as it was, and the text stays readable. */
+  background: oklch(0.15 0 0 / 82%);
   color: #fff;
-  font: 600 12px var(--font-ui);
-  text-shadow: 0 1px 2px oklch(0 0 0 / 50%);
+  font: 500 12px/1.3 var(--font-ui);
 }
 .hero-wrap[data-small] .hero-play {
   width: 34px;
@@ -777,6 +843,9 @@ span.hero {
   align-items: center;
   justify-content: space-between;
   gap: 4px 8px;
+}
+.hero-meta > .btn {
+  margin-left: -8px;
 }
 .hero-meta:empty {
   display: none;
@@ -822,7 +891,7 @@ span.hero {
   display: grid;
   gap: 10px;
 }
-.report h2 {
+.detail-title {
   font: 600 17px/1.25 var(--font-heading);
   letter-spacing: -0.01em;
   text-wrap: balance;

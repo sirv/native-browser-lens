@@ -3,7 +3,7 @@ import type { LensClient } from '@/lens-client';
 import type { Area } from '@/protocol/Area';
 import type { Edits } from '@/protocol/Edits';
 import type { Shot } from '@/protocol/Shot';
-import { MaskIcon } from '@/ui/icons';
+import { CloseIcon, MaskIcon, UndoIcon } from '@/ui/icons';
 import { clock } from './reviewHelpers';
 
 /**
@@ -84,7 +84,7 @@ export function Filmstrip({
                 title={removed ? 'Keep it' : 'Do not share this screenshot'}
                 onClick={() => onToggle(Number(s.at))}
               >
-                {removed ? '↺' : '×'}
+                {removed ? <UndoIcon size={12} /> : <CloseIcon size={12} />}
               </button>
             </li>
           );

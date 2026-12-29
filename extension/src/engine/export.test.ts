@@ -176,6 +176,25 @@ describe('engine/export + digest + repro', () => {
     expect(notes[0]!.text).toContain('Updated');
   });
 
+  it('repeats radio and checkbox changes before submitting the form', () => {
+    const url = 'https://shop.test/';
+    const action = { url, value: null, masked: false };
+    const target = { testId: null, nth: null, text: null, css: '' };
+    const spec = buildPlaywrightSpec({
+      mode: 'deep', events: [], gaps: [], page: null, elements: [], dropped: {},
+      actions: [
+        { ...action, timestamp: 10, kind: 'check', target: { ...target, role: 'radio', name: 'Express' } },
+        { ...action, timestamp: 20, kind: 'uncheck', target: { ...target, role: 'checkbox', name: 'Gift wrap' } },
+        { ...action, timestamp: 30, kind: 'click', target: { ...target, role: 'button', name: 'Place order' } },
+      ],
+    }, 1, 'Checkout', url);
+    expect(spec).toContain([
+      '  await page.getByRole("radio", { name: "Express", exact: true }).check();',
+      '  await page.getByRole("checkbox", { name: "Gift wrap", exact: true }).uncheck();',
+      '  await page.getByRole("button", { name: "Place order", exact: true }).click();',
+    ].join('\n'));
+  });
+
   it('generates project Playwright tests and HAR with origin rewrite', () => {
     const ev: Evidence = {
       mode: 'deep',

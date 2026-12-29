@@ -460,9 +460,9 @@ export function buildPlaywrightSpec(
       } else {
         lines.push(`  await page.goto(${jsString(targetUrl)});`);
       }
-    } else if (act.kind === 'click') {
+    } else if (act.kind === 'click' || act.kind === 'check' || act.kind === 'uncheck') {
       lastClickOrPressAt = act.timestamp;
-      lines.push(`  await ${locatorExpr(act.target)}.click();`);
+      lines.push(`  await ${locatorExpr(act.target)}.${act.kind}();`);
     } else if (act.kind === 'fill') {
       if (act.masked) {
         privateIdx += 1;

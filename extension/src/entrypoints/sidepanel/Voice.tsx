@@ -338,7 +338,7 @@ export function ModelNotice({
   }
   return (
     <div className="notice" data-tone={model.state === 'failed' ? undefined : 'info'} role="status" aria-label="Speech model">
-      <span>
+      <span className="model-ask">
         {model.state === 'failed'
           ? `The speech model did not download: ${model.reason}`
           : `Your voice needs the speech model, a one-time ${mb(Number(speech.downloadBytes))} MB download. It runs on this computer.`}{' '}

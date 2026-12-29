@@ -496,6 +496,7 @@ function Detail({
           )
         )}
       </div>
+      <h2 className="detail-title">{record?.title ?? observation.title}</h2>
       {captures === null && problem ? (
         <div role="alert" className="notice">
           <AlertIcon />
@@ -533,7 +534,6 @@ function Detail({
       )}
       {record && parts && (
         <article className="report" aria-label="Report">
-          <h2>{record.title}</h2>
           {record.tags.length > 0 && (
             <div className="tag-chips" role="group" aria-label="Tags">
               {record.tags.map((tag) => (

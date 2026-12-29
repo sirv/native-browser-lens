@@ -29,6 +29,8 @@ export function WhatHappened({
   onProblem: (problem: string) => void;
 }) {
   const [fixing, setFixing] = useState<{ note: number; index: number; text: string } | null>(null);
+  /** Without a voice there are no words: the steps take their column. */
+  const spoken = voice.length > 0;
   const time = (at: number) => (start === null ? '' : clock(at - start));
 
   /** Saves a corrected line of the transcript; the words leave as the person fixed them. */
@@ -53,7 +55,7 @@ export function WhatHappened({
             <th scope="col" className="happened-time">
               Time
             </th>
-            <th scope="col">You said</th>
+            {spoken && <th scope="col">You said</th>}
             <th scope="col">On the page</th>
           </tr>
         </thead>
@@ -67,40 +69,42 @@ export function WhatHappened({
                     {time(row.at)}
                   </button>
                 </td>
-                <td className="happened-said">
-                  {w && fixing && fixing.note === w.note && fixing.index === w.index ? (
-                    <textarea
-                      className="textarea"
-                      rows={2}
-                      autoFocus
-                      aria-label="Correct the transcript"
-                      value={fixing.text}
-                      onChange={(e) => setFixing({ ...fixing, text: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Escape') setFixing(null);
-                        if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), void saveWords());
-                      }}
-                      onBlur={() => void saveWords()}
-                    />
-                  ) : (
-                    w && (
-                      <div className="happened-line">
-                        <button type="button" className="happened-seek" onClick={() => onSeek(w.at)}>
-                          {w.text}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-icon btn-sm line-edit"
-                          aria-label="Correct this line"
-                          title="Correct this line"
-                          onClick={() => setFixing({ note: w.note, index: w.index, text: w.text })}
-                        >
-                          <PenIcon size={14} />
-                        </button>
-                      </div>
-                    )
-                  )}
-                </td>
+                {spoken && (
+                  <td className="happened-said">
+                    {w && fixing && fixing.note === w.note && fixing.index === w.index ? (
+                      <textarea
+                        className="textarea"
+                        rows={2}
+                        autoFocus
+                        aria-label="Correct the transcript"
+                        value={fixing.text}
+                        onChange={(e) => setFixing({ ...fixing, text: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setFixing(null);
+                          if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), void saveWords());
+                        }}
+                        onBlur={() => void saveWords()}
+                      />
+                    ) : (
+                      w && (
+                        <div className="happened-line">
+                          <button type="button" className="happened-seek" onClick={() => onSeek(w.at)}>
+                            {w.text}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-icon btn-sm line-edit"
+                            aria-label="Correct this line"
+                            title="Correct this line"
+                            onClick={() => setFixing({ note: w.note, index: w.index, text: w.text })}
+                          >
+                            <PenIcon size={14} />
+                          </button>
+                        </div>
+                      )
+                    )}
+                  </td>
+                )}
                 <td className="happened-events">
                   {row.events.length > 0 && (
                     <ul>

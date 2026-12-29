@@ -23,8 +23,7 @@ Both stores show the same five images. When they change, replace them in the Chr
 ## Name and summary
 
 - Name: Sirv Lens
-- Summary (manifest description): Record a bug with your voice: get a task with the steps, network
-  errors and a replay. Runs completely in your browser.
+- Summary (manifest description): Save a bug after it happens on a watched site. Share a replay, failed requests and a Playwright test. Free, no account.
 - Category: Developer Tools (Chrome); Web Development (Firefox)
 - Homepage: https://lens.sirv.studio
 - Support: https://lens.sirv.studio/support, lens@sirv.studio
@@ -36,16 +35,25 @@ Both stores show the same five images. When they change, replace them in the Chr
 No lists of product names in this text. On 2026-11-29 the Chrome Web Store rejected a draft at once for
 "excessive keywords" (reference Yellow Argon): the sentence that named six AI providers.
 
-Lens turns "this looks broken" into a task that a developer or a coding agent can reproduce.
+The bug happened once. Now it works. What do you put in the ticket?
 
-Open the Lens side panel on the site you test, press Record and talk. Lens keeps your clicks, keys and page changes, the network and the console, and your voice. Press Stop and Lens opens the recording: a replay of the page with your words, written down in your browser.
+Sirv Lens lets you save what happened on a site you already watch. Send a developer the replay, the steps and the request that failed. They can open the link without installing Lens.
 
-- Instant replay: Lens watches a site after its first recording and keeps the last 10 minutes of each tab in memory. When a problem happens and you did not record, one button saves what just happened.
+How to catch the next one
+
+1. Open the Lens side panel and choose “Watch this site for an instant replay”. Allow access to the site. You can leave your microphone off.
+2. Lens now keeps up to 10 minutes per tab in memory on this site. When something breaks, press Instant replay. You can stop watching at any time.
+3. Review the evidence. Create a share link or save a ZIP that includes a Playwright test. The test repeats your steps and takes a screenshot. Add an assertion to check the fix.
+
+Want to explain what you expected? Press Record and talk. Lens lines up your words with your clicks and errors. Instant replay cannot recover earlier audio or response bodies.
+
+What else you can do
+
 - Trim and cut, draw on the page, highlight an element, and black out anything private.
 - With your own AI key or a local model (optional), Lens writes the title and findings and splits a long recording into one task per problem.
 - Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP and, when you recorded one, the tab video. You post the to-do when ready.
-- Send a share link: anybody opens the replay with your voice, the steps and the failed requests in a browser, with nothing to install. The link works for 30 days, or until you stop it.
-- Save the evidence as a ZIP: the report, a Playwright test that repeats your steps, the network log (HAR), the screenshots and the replay.
+- Choose whether to include your recorded voice in a share link. The link lasts 30 days, or until you stop it.
+- Keep a copy of the report, replay and available screenshots. When Lens captures response bodies, the ZIP also includes a network archive (HAR).
 - "Record tab video" also records the tab as a video (WebM), for pages with canvas, WebGL or video. It goes into the evidence ZIP.
 - Coding agents read reviewed recordings over MCP (optional).
 
@@ -98,16 +106,25 @@ Markdown works). Summary: the manifest description above. It differs from the Ch
 "sidebar" and "add-on" and names the Firefox limits. Neither text names an MP4: Lens records the
 tab video as WebM and cannot convert it.
 
-Lens turns "this looks broken" into a task that a developer or a coding agent can reproduce.
+The bug happened once. Now it works. What do you put in the ticket?
 
-Open the Lens sidebar on the site you test, press Record and talk. Lens keeps your clicks, keys and page changes, the network and the console, and your voice. Press Stop and Lens opens the recording: a replay of the page with your words, written down in your browser.
+Sirv Lens lets you save what happened on a site you already watch. Send a developer the replay, the steps and the request that failed. They can open the link without installing Lens.
 
-- Instant replay: Lens watches a site after its first recording and keeps the last 10 minutes of each tab in memory. When a problem happens and you did not record, one button saves what just happened.
+How to catch the next one
+
+1. Open the Lens sidebar and choose “Watch this site for an instant replay”. Allow access to the site. You can leave your microphone off.
+2. Lens now keeps up to 10 minutes per tab in memory on this site. When something breaks, press Instant replay. You can stop watching at any time.
+3. Review the evidence. Create a share link or save a ZIP that includes a Playwright test. The test repeats your steps and takes a screenshot. Add an assertion to check the fix.
+
+Want to explain what you expected? Press Record and talk. Lens lines up your words with your clicks and errors. Instant replay cannot recover earlier audio or response bodies.
+
+What else you can do
+
 - Trim and cut, draw on the page, highlight an element, and black out anything private.
 - With your own AI key or a local model (optional), Lens writes the title and findings and splits a long recording into one task per problem.
 - Open a draft in Linear or GitHub Issues, or copy a summary into Jira Cloud. In Basecamp, Lens fills the title and Notes and attaches your evidence ZIP and, when you recorded one, the tab video. You post the to-do when ready.
-- Send a share link: anybody opens the replay with your voice, the steps and the failed requests in a browser, with nothing to install. The link works for 30 days, or until you stop it.
-- Save the evidence as a ZIP: the report, a Playwright test that repeats your steps, the network log (HAR), the screenshots and the replay.
+- Choose whether to include your recorded voice in a share link. The link lasts 30 days, or until you stop it.
+- Keep a copy of the report, replay and available screenshots. When Lens captures response bodies, the ZIP also includes a network archive (HAR).
 - "Record tab video" also records the tab as a video (WebM), for pages with canvas, WebGL or video. It goes into the evidence ZIP.
 - Coding agents read reviewed recordings over MCP (optional).
 

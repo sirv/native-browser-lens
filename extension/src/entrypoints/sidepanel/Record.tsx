@@ -191,7 +191,7 @@ export function RecordControls({
   client: LensClient;
   tabId: number | null;
   site: TabStatus | null;
-  /** One line: the list or a recording below has the room. */
+  /** Smaller, with the options on demand: the list or a recording below has the room. */
   compact: boolean;
   problem: string | null;
   onProblem: (message: string | null) => void;
@@ -227,7 +227,7 @@ export function RecordControls({
   const [failedStop, setFailedStop] = useState<number | null>(null);
   /** Cancel asks once more before the recording goes: there is no way back. */
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  /** The one-line card shows its options on demand. */
+  /** The compact card shows its options on demand. */
   const [optionsOpen, setOptionsOpen] = useState(false);
   // A confirmation belongs to one recording in one tab.
   useEffect(() => setConfirmDiscard(false), [tabId, running]);
@@ -698,97 +698,10 @@ export function RecordControls({
   }
 
   const collecting = site.mode !== null;
-  const options = (
-    <div className="record-options">
-      <label className="check">
-        <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} />
-        <span>
-          <MicIcon size={14} /> Record my voice
-        </span>
-      </label>
-      {voice && speech && <SpeechLine client={client} speech={speech} onChange={setSpeech} />}
-      <label className="check">
-        <input type="checkbox" checked={videoMode} onChange={(e) => setVideoMode(e.target.checked)} />
-        <span>
-          Record tab video <span className="muted">for canvas, WebGL and video. Keep this panel open.</span>
-        </span>
-      </label>
-      {!videoMode && site.hasHeavyMedia && (
-        <p className="small muted record-sub" role="note">
-          This page shows a canvas or a video. Turn on Record tab video to record its pixels.
-        </p>
-      )}
-    </div>
-  );
-  const recordButton = (large: boolean) => (
-    <button
-      type="button"
-      className={`btn btn-primary record-go${large ? ' btn-lg btn-block' : ''}`}
-      onClick={() => void (collecting ? start() : allowAndStart())}
-      disabled={busy}
-      title={collecting ? `Record (${shortcutText('R')})` : undefined}
-    >
-      <span className="rec-dot rec-dot-still" aria-hidden="true" />
-      {collecting ? 'Record' : 'Record this site'}
-      {large && collecting && <Keys letter="R" />}
-    </button>
-  );
   const seen = site.lastError
     ? `Lens saw ${site.lastError.text} at ${new Date(site.lastError.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
     : null;
-  /** A watched site: what just happened is in memory, and this saves it. */
-  const replay = (large: boolean) =>
-    collecting && (
-      <div className="replay" data-large={large || undefined}>
-        <button
-          type="button"
-          className={`btn btn-secondary record-go${large ? ' btn-lg btn-block' : ' btn-sm'}`}
-          onClick={() => void instantReplay()}
-          disabled={busy}
-          title={`Save what just happened in this tab (${shortcutText('S')})`}
-        >
-          <ReplayIcon />
-          Instant replay
-          {large && <Keys letter="S" />}
-        </button>
-        <span className="small muted" role={seen ? 'status' : undefined} data-tone={seen ? 'warning' : undefined}>
-          {seen ?? 'Lens keeps the last 10 minutes of this tab.'}
-        </span>
-      </div>
-    );
-  const links = collecting ? (
-    <button type="button" className="link small" onClick={onUnwatch} disabled={busy}>
-      Stop watching {host}
-    </button>
-  ) : (
-    <button type="button" className="link small" onClick={() => void onAllow()} disabled={busy}>
-      Watch this site for an instant replay
-    </button>
-  );
-  const below = (
-    <>
-      {site.recorder === false && tabId !== null && (
-        <div role="note" className="notice" data-tone="warning">
-          <span>
-            Reload this page to record it: it was open before Lens could read this site, so the browser keeps the
-            recorder out until it loads again.{' '}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void browser.tabs.reload(tabId)}>
-              Reload
-            </button>
-          </span>
-        </div>
-      )}
-      {notice && (
-        <span className="small muted" role="note">
-          {notice}
-        </span>
-      )}
-      {alert}
-    </>
-  );
-  const asks = !collecting && !site.permitted && (
-    <p className="small muted">The browser asks one time if Lens can read {host}. Then the recording starts.</p>
-  );
+  const showOptions = !compact || optionsOpen;
 
   if (site.paused) {
     return (
@@ -810,49 +723,6 @@ export function RecordControls({
     );
   }
 
-  if (compact) {
-    return (
-      <section className="card site" aria-label="This site">
-        <div className="site-row">
-          <SiteIcon key={site.origin} origin={site.origin} />
-          <div className="site-text">
-            <span className="site-host" title={site.origin}>
-              {host}
-            </span>
-            <span className="small muted">
-              Voice {voice ? 'on' : 'off'} · video {videoMode ? 'on' : 'off'}{' '}
-              <button
-                type="button"
-                className="link"
-                aria-expanded={optionsOpen}
-                aria-controls="record-options"
-                aria-label={optionsOpen ? 'Close the recording options' : 'Change the recording options'}
-                onClick={() => setOptionsOpen(!optionsOpen)}
-              >
-                {optionsOpen ? 'Close' : 'Change'}
-              </button>
-            </span>
-          </div>
-          {recordButton(false)}
-        </div>
-        {asks}
-        {replay(false)}
-        {optionsOpen && (
-          <div id="record-options" className="record-more">
-            {options}
-            {links}
-            {collecting && (
-              <button type="button" className="link small" onClick={onPause}>
-                Pause Lens on all sites
-              </button>
-            )}
-          </div>
-        )}
-        {below}
-      </section>
-    );
-  }
-
   return (
     <section className="card site" aria-label="This site">
       <div className="site-row">
@@ -862,21 +732,123 @@ export function RecordControls({
             {host}
           </span>
           <span className="small muted">
-            {site.mode ? READS[site.mode] : 'Lens does not read this site yet.'}
+            {compact
+              ? `Voice ${voice ? 'on' : 'off'} · video ${videoMode ? 'on' : 'off'}`
+              : site.mode
+                ? READS[site.mode]
+                : 'Lens does not read this site yet.'}
           </span>
         </div>
-        {collecting && (
-          <button type="button" className="btn btn-ghost btn-sm" title="Lens stops reading all sites until you resume it" onClick={onPause}>
-            Pause
+        {compact && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            aria-expanded={optionsOpen}
+            aria-controls="record-options"
+            aria-label={optionsOpen ? 'Close the recording options' : 'Change the recording options'}
+            onClick={() => setOptionsOpen(!optionsOpen)}
+          >
+            {optionsOpen ? 'Close' : 'Change'}
           </button>
         )}
       </div>
-      {recordButton(true)}
-      {asks}
-      {replay(true)}
-      {options}
-      {links}
-      {below}
+
+      {/* The two ways to save a problem: record it now, or keep what a watched tab just did. */}
+      <div className="record-actions" data-compact={(compact && collecting) || undefined}>
+        <button
+          type="button"
+          className={`btn ${collecting && seen ? 'btn-secondary' : 'btn-primary'} record-go${compact ? '' : ' btn-lg'}`}
+          onClick={() => void (collecting ? start() : allowAndStart())}
+          disabled={busy}
+          title={collecting ? `Record (${shortcutText('R')})` : undefined}
+        >
+          <span className="rec-dot rec-dot-still" aria-hidden="true" />
+          {collecting ? 'Record' : 'Record this site'}
+          {!compact && collecting && <Keys letter="R" />}
+        </button>
+        {collecting ? (
+          <button
+            type="button"
+            className={`btn ${seen ? 'btn-primary' : 'btn-secondary'} record-go${compact ? '' : ' btn-lg'}`}
+            onClick={() => void instantReplay()}
+            disabled={busy}
+            title={`Save what just happened in this tab (${shortcutText('S')})`}
+          >
+            <ReplayIcon />
+            Instant replay
+            {!compact && <Keys letter="S" />}
+          </button>
+        ) : (
+          <button type="button" className="btn btn-secondary watch-site" onClick={() => void onAllow()} disabled={busy}>
+            <ReplayIcon />
+            Watch this site for an instant replay
+          </button>
+        )}
+      </div>
+      {collecting &&
+        (seen ? (
+          <p className="small replay-seen" role="status">
+            <AlertIcon size={14} />
+            <span>{seen}</span>
+          </p>
+        ) : (
+          <p className="small muted replay-kept">Lens keeps the last 10 minutes of this tab.</p>
+        ))}
+      {!collecting && !site.permitted && (
+        <p className="small muted">Both options ask for permission to read this site. Watching keeps up to 10 minutes per tab in memory.</p>
+      )}
+
+      {site.recorder === false && tabId !== null && (
+        <div role="note" className="notice" data-tone="warning">
+          <span>
+            Reload this page to record it: it was open before Lens could read this site, so the browser keeps the
+            recorder out until it loads again.{' '}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void browser.tabs.reload(tabId)}>
+              Reload
+            </button>
+          </span>
+        </div>
+      )}
+      {notice && (
+        <span className="small muted" role="note">
+          {notice}
+        </span>
+      )}
+      {alert}
+
+      {showOptions && (
+        <div id="record-options" className="record-options">
+          <label className="check">
+            <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} />
+            <span>
+              <MicIcon size={14} /> Record my voice
+            </span>
+          </label>
+          {voice && speech && <SpeechLine client={client} speech={speech} onChange={setSpeech} />}
+          <label className="check">
+            <input type="checkbox" checked={videoMode} onChange={(e) => setVideoMode(e.target.checked)} />
+            <span>
+              Record tab video{' '}
+              <span className="small muted check-hint">For canvas, WebGL and video. Keep this panel open.</span>
+            </span>
+          </label>
+          {!videoMode && site.hasHeavyMedia && (
+            <p className="small muted record-sub" role="note">
+              This page shows a canvas or a video. Turn on Record tab video to record its pixels.
+            </p>
+          )}
+          {collecting && (
+            <div className="site-links small">
+              <button type="button" className="link muted" onClick={onUnwatch} disabled={busy}>
+                Stop watching {host}
+              </button>
+              <button type="button" className="link muted" title="Lens stops reading all sites until you resume it" onClick={onPause}>
+                Pause Lens on all sites
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
