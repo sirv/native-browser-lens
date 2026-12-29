@@ -43,4 +43,5 @@ jobs:
         working-directory: extension
         run: |
           LENS_E2E=1 pnpm build
-          xvfb-run -a pnpm test:e2e
+          node ../site/deploy.mjs --dry-run
+          pnpm test:e2e

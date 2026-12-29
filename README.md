@@ -1,9 +1,12 @@
 # Sirv Lens
 
-Record a browser bug with your voice. Lens keeps your steps, the network and the console, and what
-you said, and turns them into a task that a developer or a coding agent can reproduce. It is a
-browser extension and nothing else: there is no desktop app and no account. See
-[ARCHITECTURE.md](ARCHITECTURE.md).
+**Save the bug you just saw. Give the developer a replay and a Playwright test.**
+
+Sirv Lens is a free, open-source browser extension. Choose a site to watch.
+If a bug appears later, press **Instant replay** to save what happened in that tab.
+For a walkthrough, press **Record** and talk through what you expected.
+
+[Watch a checkout fail](https://lens.sirv.studio/example) · [Run the exported test](examples/checkout/) · [See the 24-second film](https://lens.sirv.studio/#film)
 
 ## Install
 
@@ -11,24 +14,37 @@ browser extension and nothing else: there is no desktop app and no account. See
 - Firefox: [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/sirv-lens/)
 - The same packages, with SHA-256 sums: [GitHub Releases](https://github.com/sirv/native-browser-lens/releases/latest)
 
-Open the Lens side panel on the site you test and press "Record this site". The browser asks one
-time if Lens can read the site, then the recording starts.
+No account or desktop app required. Open the Lens side panel and allow access to the site you choose.
 
-After that, Lens watches the site and keeps the last 10 minutes of each of its tabs in memory. When
-a problem happens with no recording running, press "Instant replay" (Alt+Shift+S): Lens saves what
-just happened and opens it. Chrome shows its debugging bar only during a recording. "Stop watching"
-is in the side panel and in Settings, About.
+- **Watch this site for an instant replay** lets you save a bug later. No microphone or speech model needed.
+- **Record this site** starts a recording now and keeps the site watched afterward. Turn on **Record my voice** to narrate.
+
+Lens now keeps up to ten minutes per tab in memory on that site. Use **Instant replay**
+(Alt+Shift+S) to save the steps, page replay and request statuses. **Stop watching** ends this
+for the site. Instant replay cannot recover earlier audio or network response bodies.
+
+## What a developer gets
+
+In the [demo shop](examples/checkout/), standard delivery works. Express delivery changes the
+total to $30 and the order fails. The [evidence ZIP](examples/checkout/checkout.zip) connects the
+selection and the **Place order** click to `POST /orders/express` returning **HTTP 500**.
+
+Review the report before you share it. Send a replay link that opens without Lens, attach the
+ZIP to an issue, or [hand the review to a coding agent](#agents). The exported Playwright test
+repeats the actions and takes a screenshot. Add an assertion for the expected result to check a fix.
 
 ## Develop
 
-Requirements: Node.js 24 and pnpm. The end-to-end test also needs Chromium and a display (or
-`xvfb-run`).
+See [how Lens works](ARCHITECTURE.md).
+
+Install Node.js 24 and pnpm. The end-to-end test runs in headless Chromium.
 
 ```sh
 cd extension
 pnpm install
 pnpm build                      # .output/chrome-mv3; pnpm build:firefox for Firefox
 pnpm compile && pnpm test       # TypeScript and unit tests
+pnpm exec playwright-core install chromium  # once before the end-to-end test
 node ../site/deploy.mjs --dry-run        # builds the website: the end-to-end test opens a share link on it
 LENS_E2E=1 pnpm build && pnpm test:e2e   # real Chromium with the extension and a fixture site
 ```
@@ -77,7 +93,7 @@ Coding agents read the reviews a person synced, reproduce them and prove the fix
   ```
 
 - **No MCP?** "Save evidence ZIP" on a review gives the same files: the report, a Playwright test,
-  the HAR, the screenshots and the replay.
+  the available screenshots and replay, and a HAR when Lens captured response bodies.
 
 `scripts/lens-local-proxy.mjs` is a small OpenAI-compatible proxy for a local Claude Code or Codex,
 for the AI model setting of Lens.

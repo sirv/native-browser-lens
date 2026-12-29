@@ -17,11 +17,12 @@ body{width:1200px;height:630px;overflow:hidden;margin:0;background:radial-gradie
 .og .stage{margin:48px 0 0;max-width:none;width:556px}
 .og .window,.og .chip{animation:none}
 .og .chip{position:absolute;z-index:2}
-.og .chip-say{left:-44px;top:236px}.og .chip-fail{left:300px;top:330px}
+.og .window img{height:400px;object-fit:cover;object-position:0 0}
+.og .chip-dark{left:-40px;top:402px}.og .chip-fail{left:196px;top:402px}
 </style></head><body><div class="og"><div><span class="brand"><img src="/assets/icon.svg" alt="">Sirv Lens</span>
-<h1>Show the bug.<br>Say what’s wrong.<em>Hand it to an agent.</em></h1><p class="url">lens.sirv.studio · free browser extension</p></div>
-<div class="stage"><span class="chip chip-say"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span>“And the full page breaks.”</span><span class="chip chip-fail">HTTP 500 · POST /cart</span>
-<figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>hydrogen.shop/products/the-oxygen</span></div><img src="/assets/step-record.webp" alt=""></figure></div></div></body></html>`;
+<h1>The page<br>just broke.<em>Send the replay<br>and test.</em></h1><p class="url">lens.sirv.studio · free browser extension</p></div>
+<div class="stage"><span class="chip chip-dark">Click “Apply Discount”</span><span class="chip chip-fail">HTTP 500 · POST /cart</span>
+<figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>hydrogen.shop/products/the-oxygen</span></div><img src="/assets/hero-failure-phone.webp" alt=""></figure></div></div></body></html>`;
 const types = { '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 const server = createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname;

@@ -136,6 +136,7 @@ p, dl, dd, figure, ol, ul { margin: 0; }
 .kept { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 20px; }
 .chip { display: inline-flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 14px; background: var(--card); color: var(--ink); font: 500 1rem/1.25 var(--body); white-space: nowrap; box-shadow: var(--shadow-card); }
 .chip b { font-weight: 600; }
+.chip-dark { background: #10131c; color: #fff; }
 .chip-say { background: #10131c; color: #fff; box-shadow: 0 18px 36px -18px rgb(14 23 48 / 55%); }
 .chip-fail { color: var(--fail); font: 500 0.9rem/1.3 var(--mono); }
 .chip-fail::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
@@ -149,9 +150,9 @@ p, dl, dd, figure, ol, ul { margin: 0; }
   .hero h1 em { display: block; }
   .kept { margin: 0; display: block; }
   .kept li { position: absolute; z-index: 2; }
-  .kept li:nth-child(1) { left: -5.5%; top: 21%; }
-  .kept li:nth-child(2) { left: -3%; top: 62%; }
-  .kept li:nth-child(3) { right: -6.5%; top: 41.5%; }
+  .kept li:nth-child(1) { left: 38%; top: 34%; }
+  .kept li:nth-child(2) { left: 42%; top: 46%; }
+  .kept li:nth-child(3) { right: 2%; top: 60%; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .window { animation: rise 900ms var(--ease) both; }
@@ -178,9 +179,23 @@ p, dl, dd, figure, ol, ul { margin: 0; }
   .section-head { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: 64px; align-items: end; }
 }
 
+/* Instant replay: the real editor, and the button that opened it on the editor's empty corner. */
+.rewind { position: relative; margin-top: 56px; }
+.rewind .window { border-radius: 18px; }
+.rewind-button { border-radius: 14px; box-shadow: var(--shadow-card); background: #fff; }
+.holds { display: grid; gap: 32px; margin-top: 48px; }
+.holds h3 { font-size: 1.25rem; letter-spacing: -0.015em; }
+.holds p { margin-top: 14px; color: var(--soft); }
+@media (max-width: 899px) { .rewind-button { width: min(100%, 420px); margin: 20px auto 0; } }
+@media (min-width: 900px) {
+  .rewind-button { position: absolute; right: -2%; bottom: 7%; width: 35%; }
+  .holds { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 48px; }
+}
+
 /* The film of the same bug. */
-.film { margin-top: 56px; border-radius: 20px; overflow: hidden; background: #fff; box-shadow: var(--shadow-window); scroll-margin-top: 96px; }
-.film video { width: 100%; aspect-ratio: 16 / 9; }
+.film { margin-top: 56px; scroll-margin-top: 96px; }
+.film video { width: 100%; aspect-ratio: 16 / 9; border-radius: 20px; background: #fff; box-shadow: var(--shadow-window); }
+.film figcaption { margin-top: 16px; font-size: 0.9rem; color: var(--soft); }
 
 /* The three steps: copy on one side, the real screen on a tinted stage on the other. */
 .steps { list-style: none; padding: 0; margin-top: 72px; display: grid; gap: 96px; }
@@ -188,8 +203,8 @@ p, dl, dd, figure, ol, ul { margin: 0; }
 .step-n { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--blue-wash); color: var(--blue-ink); font: 650 1rem/1 var(--display); }
 .step h3 { margin-top: 20px; font-size: clamp(1.6rem, 2.6vw, 2.1rem); letter-spacing: -0.025em; }
 .step-copy p { margin-top: 14px; color: var(--soft); max-width: 30rem; }
-.step-copy ul { margin-top: 16px; padding: 0; list-style: none; display: grid; gap: 10px; color: var(--soft); max-width: 30rem; }
-.step-copy li { padding-left: 28px; background: no-repeat left 0.32em / 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b55f0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+.step-copy ul, .ticks { margin-top: 16px; padding: 0; list-style: none; display: grid; gap: 10px; color: var(--soft); max-width: 30rem; }
+.step-copy li, .ticks li { padding-left: 28px; background: no-repeat left 0.32em / 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b55f0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
 .art { border-radius: 24px; background: linear-gradient(160deg, var(--tint), var(--tint-strong)); padding: 44px 0 0 44px; overflow: hidden; display: grid; }
 .art img { border-radius: 12px 0 0 0; box-shadow: var(--shadow-window); background: #fff; }
 .art-pair { padding: 44px 44px 0; }
@@ -215,6 +230,10 @@ p, dl, dd, figure, ol, ul { margin: 0; }
 .record { margin: 0; border-radius: 16px; background: #060912; box-shadow: 0 0 0 1px var(--band-line); overflow: hidden; align-self: start; }
 .record-name { display: block; padding: 12px 20px; border-bottom: 1px solid var(--band-line); color: var(--band-soft); font: 500 0.8125rem/1.3 var(--mono); }
 .record pre { margin: 0; padding: 20px; overflow: auto; font-size: 0.8125rem; line-height: 1.75; color: var(--band-ink); }
+.proof { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-self: center; }
+.proof pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-link { margin-top: 24px; font-weight: 600; }
+.agent-link a { color: #8fb1ff; }
 .record .key { color: #8fb1ff; }
 .record .str { color: #9ee6b4; }
 .record .num { color: #f5c97a; }

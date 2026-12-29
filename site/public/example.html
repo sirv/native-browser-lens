@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout bug replay and Playwright test · Sirv Lens</title>
+<meta name="description" content="Play a real Sirv Lens instant replay of a broken express checkout, inspect the HTTP 500 on POST /orders/express, and copy the exported Playwright test.">
+<link rel="canonical" href="https://lens.sirv.studio/example">
+<meta property="og:title" content="Checkout failed only on express delivery">
+<meta property="og:description" content="Play the recorded steps, jump straight to HTTP 500 on POST /orders/express, and download the Playwright test from a real Sirv Lens capture.">
+<meta property="og:url" content="https://lens.sirv.studio/example">
+<meta property="og:image" content="https://lens.sirv.studio/assets/checkout-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/share.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="30" height="30">Sirv Lens</a>
+    <nav aria-label="Main">
+      <a href="#test">Playwright test</a>
+      <a href="/privacy">Privacy</a>
+      <a class="btn btn-primary" href="/#download">Get Sirv Lens</a>
+    </nav>
+  </div>
+</header>
+<main class="share" id="main">
+  <div class="wrap">
+    <p class="example-intro">Live example · Real Sirv Lens instant replay on a deliberately broken demo shop</p>
+    <div id="view">
+      <div class="share-head" role="status">
+        <h1>Checkout fails with express delivery</h1>
+        <p class="share-notes">Selecting Express updated the total to $30, and clicking Place order returned HTTP 500 on POST /orders/express.</p>
+        <noscript><p>Enable JavaScript to play the recorded session, or download the evidence ZIP below.</p></noscript>
+      </div>
+    </div>
+    <section class="example-test" id="test" aria-labelledby="test-title">
+      <div>
+        <h2 id="test-title">Run the exact steps in Playwright</h2>
+        <p>The page only displays “Order failed. Please try again.” Standard delivery succeeds, while choosing Express switches the request to <code>POST /orders/express</code> and triggers HTTP 500. Because Lens was already watching this deliberately broken demo shop, one click on Instant replay saved the radio selection, the Place order click, and the failing request.</p>
+        <p>The exported test repeats those steps and saves a screenshot. To turn it into a regression test that verifies a fix, add an assertion expecting “Order confirmed” in the status message.</p>
+        <div class="share-made-actions">
+          <a class="btn btn-primary" href="/assets/checkout.zip" download>Download evidence ZIP</a>
+          <a class="btn btn-line" href="https://github.com/sirv/native-browser-lens/tree/main/examples/checkout">Run the demo shop locally</a>
+        </div>
+      </div>
+      <pre tabindex="0" aria-label="Exported Playwright test"><code id="example-spec">capture-1.spec.ts loads from the evidence ZIP.</code></pre>
+    </section>
+    <aside class="share-made">
+      <div>
+        <h2>Save the next broken flow on your own site</h2>
+        <p>Open the Lens side panel on any site you test and choose “Watch this site for an instant replay” or “Record this site”. Watched tabs keep up to 10 minutes in memory, free and open source with no account required.</p>
+      </div>
+      <div class="share-made-actions">
+        <a data-for="chromium" class="btn btn-primary btn-lg" href="https://chromewebstore.google.com/detail/sirv-lens/lihjnfpbomppjmdlnchkookggmefanbg">Add to Chrome · Free</a>
+        <a data-for="firefox" hidden class="btn btn-primary btn-lg" href="https://addons.mozilla.org/firefox/addon/sirv-lens/">Add to Firefox · Free</a>
+        <a class="btn btn-line btn-lg" href="/">See how Sirv Lens works</a>
+      </div>
+    </aside>
+  </div>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <a class="brand brand-sm" href="/"><img src="/assets/icon.svg" alt="" width="22" height="22">Sirv Lens</a>
+    <nav aria-label="Footer">
+      <a href="/privacy">Privacy</a>
+      <a href="/permissions">Permissions</a>
+      <a href="/support">Support</a>
+      <a href="https://github.com/sirv/native-browser-lens">GitHub</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/site.js" defer></script>
+<script src="/assets/share.js" type="module"></script>
+</body>
+</html>

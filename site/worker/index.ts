@@ -664,16 +664,17 @@ export default {
 
     if (url.pathname === '/api/share' || url.pathname.startsWith('/api/share/')) return handleShare(request, env, url);
 
-    // Every share link is the same page: the id and the key are read by the page's script.
-    if (url.pathname.startsWith('/s/') && request.method === 'GET' && env.ASSETS) {
-      const page = await env.ASSETS.fetch(new Request(new URL('/share', url), request));
+    // The public example needs the same replay policy as a private share link.
+    const example = url.pathname === '/example';
+    if ((example || url.pathname.startsWith('/s/')) && request.method === 'GET' && env.ASSETS) {
+      const page = await env.ASSETS.fetch(new Request(new URL(example ? '/example' : '/share', url), request));
       return new Response(page.body, {
         status: page.status,
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
           'Content-Security-Policy': VIEWER_POLICY,
           'Referrer-Policy': 'no-referrer',
-          'X-Robots-Tag': 'noindex, nofollow',
+          'X-Robots-Tag': example ? 'index, follow' : 'noindex, nofollow',
           'X-Content-Type-Options': 'nosniff',
           'Cache-Control': 'no-cache',
         },

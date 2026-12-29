@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every local check, in order; the first failure stops it. Run before each commit.
 #   scripts/check.sh          TypeScript, unit tests, both browser builds
-#   scripts/check.sh --e2e    also the end-to-end test (needs Chromium and a display, or xvfb-run)
+#   scripts/check.sh --e2e    also the end-to-end test in headless Chromium
 set -euo pipefail
 cd "$(dirname "$0")/../extension"
 

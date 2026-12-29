@@ -304,8 +304,6 @@ function show(shared: SharedReview) {
     const lensFile = files[`capture-${index + 1}.lens.json`];
     return { item, n: index + 1, lens: lensFile ? (JSON.parse(lensFile.body) as LensCapture) : null };
   });
-  document.title = `${review.title} · Sirv Lens`;
-
   const first = captures[0];
   const meta = h('p', 'share-meta');
   if (first) meta.append(h('span', '', place(first.item.pageUrl)));
@@ -445,6 +443,15 @@ function state(title: string, text: string) {
 }
 
 async function open() {
+  // Only the public example uses a static recording. Private links always need the sender's key.
+  const example = document.getElementById('example-spec');
+  if (example) {
+    const response = await fetch('/assets/checkout.json');
+    if (!response.ok) throw new Error('Could not load the checkout example. Reload the page to try again.');
+    const shared: SharedReview = await response.json();
+    example.textContent = shared.files['capture-1.spec.ts']!.body;
+    return show(shared);
+  }
   const id = location.pathname.split('/').filter(Boolean).pop() ?? '';
   const key = location.hash.slice(1);
   if (!key) return state('This link is not complete', 'The part after the # is the key that opens the recording. Ask the sender for the full link.');
@@ -458,6 +465,8 @@ async function open() {
     const newer = (error as Error).message.includes('newer');
     return state(newer ? 'This link needs a newer page' : 'The key does not open this recording', newer ? 'Load the page again. If that does not help, ask the sender for a new link.' : 'The part after the # is not the key of this recording. Ask the sender for the full link.');
   }
+  // Private links have a generic title until the report opens. The public demo has its own title.
+  document.title = `${shared.review.title} · Sirv Lens`;
   show(shared);
 }
 

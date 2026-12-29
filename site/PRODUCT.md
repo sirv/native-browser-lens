@@ -16,8 +16,10 @@ Linear, GitHub Issues, Jira Cloud, Basecamp or VibeQ, to an evidence ZIP, or to 
 
 ## Unique mechanism
 
-One take holds what you did, what the page did and what you said, on one clock, and becomes a
-record an agent can repeat.
+Watch a site directly or record it once. Lens keeps up to ten minutes of each watched tab in memory.
+Instant replay saves the page, steps and request statuses after a bug happens. Voice and response
+bodies require an active recording. A developer can run the exported Playwright steps locally
+and add an assertion for the expected outcome.
 
 ## Audience
 
@@ -29,7 +31,7 @@ diff views daily.
 
 - Name: Sirv Lens. Icon: a blue rounded square with white viewfinder corners and a circle.
 - Blue (#2b72ff to #0a4fe0) is the product color; the app follows Sirv's sid-kit tokens.
-- Private by default: no Sirv server in the loop, secrets masked, replays offline by default.
+- Recordings stay local by default. Explain cloud providers, sharing, filing and agent sync separately.
 - Free. No numbers, logos, customers or testimonials exist; never invent them.
 
 ## Register

@@ -93,3 +93,13 @@ button.share-row:focus-visible { outline-offset: -3px; }
   .share-speed { display: none; }
   .share-controls { gap: 10px; padding: 10px 12px; }
 }
+
+/* The public checkout example uses the same player and timeline as private reviews. */
+.example-intro { margin-bottom: 12px; color: var(--soft); font-size: 0.9375rem; }
+.example-test { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 60px; align-items: center; }
+.example-test h2 { font-size: clamp(1.8rem, 3vw, 2.4rem); }
+.example-test p { margin: 18px 0; max-width: 60ch; color: var(--soft); }
+.example-test pre { margin: 0; padding: 22px; border-radius: 14px; background: var(--band); color: var(--band-ink); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; }
+@media (min-width: 960px) {
+  .example-test { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 48px; }
+}
