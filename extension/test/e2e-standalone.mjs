@@ -377,7 +377,7 @@ try {
   });
   viewer.on('pageerror', (e) => errors.push(e.message));
   await viewer.setViewportSize({ width: 1440, height: 900 });
-  await viewer.goto(link);
+  await viewer.goto(link, { waitUntil: 'domcontentloaded' });
   await viewer.frameLocator('.rr-player iframe').getByRole('heading', { name: 'Checkout' }).waitFor({ timeout: 15_000 });
   if (await viewer.title() !== `${await viewer.locator('h1').innerText()} · Sirv Lens`) throw new Error('Shared page lost its report title');
   // The pictures of the page are in the replay, as copies that came with the link.
@@ -432,8 +432,11 @@ try {
   for (let i = 0; i < 16_000 * 3; i++) tone.setInt16(44 + i * 2, Math.sin(i / 6) * 8000, true);
   const voiced = await seal({ ...opened, voice: [{ startedAt: opened.review.items[0].startedAt, durationMs: 3000, body: Buffer.from(tone.buffer).toString('base64') }] });
   kept.set('share:voicedvoicedvoicedvoic', { value: voiced.blob.buffer, metadata: null });
-  await viewer.goto(`${shareOrigin}/s/voicedvoicedvoicedvoic#${voiced.key}`);
-  await viewer.reload();
+  // The player rebuilds a child document. Wait for the decrypted view instead of
+  // using the window load event of the whole frame tree as a readiness signal.
+  await viewer.goto(`${shareOrigin}/s/voicedvoicedvoicedvoic#${voiced.key}`, { waitUntil: 'domcontentloaded' });
+  await viewer.getByText('With the recorded voice').waitFor({ timeout: 15_000 });
+  await viewer.reload({ waitUntil: 'domcontentloaded' });
   await viewer.getByText('With the recorded voice').waitFor({ timeout: 15_000 });
   await viewer.getByRole('button', { name: 'Play', exact: true }).click();
   await viewer.waitForFunction(() => document.querySelector('audio')?.currentTime > 0.3, null, { timeout: 10_000 });
@@ -457,7 +460,7 @@ try {
   errors.length = 0; // The stopped share above intentionally returned HTTP 404.
   for (const width of [1280, 375]) {
     await viewer.setViewportSize({ width, height: 850 });
-    const example = await viewer.goto(`${shareOrigin}/example`);
+    const example = await viewer.goto(`${shareOrigin}/example`, { waitUntil: 'domcontentloaded' });
     await viewer.locator('#example-spec').filter({ hasText: '.check()' }).waitFor({ timeout: 5_000 });
     const exampleTitle = await viewer.evaluate((html) => new DOMParser().parseFromString(html, 'text/html').title, await example.text());
     if (!exampleTitle || await viewer.title() !== exampleTitle) throw new Error('Demo replaced its page title with the fixture title');
