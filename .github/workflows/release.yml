@@ -45,6 +45,7 @@ jobs:
           LENS_STORE: "1"
         run: |
           pnpm install --frozen-lockfile
+          pnpm exec playwright-core install chromium
           pnpm compile
           pnpm test
           pnpm zip
